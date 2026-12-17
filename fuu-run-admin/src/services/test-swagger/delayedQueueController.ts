@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 添加队列数据 添加队列数据 GET /demo/queue/delayed/add */
 export async function add5(

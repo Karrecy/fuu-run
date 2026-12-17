@@ -12,14 +12,12 @@ import com.karrecy.common.core.domain.entity.UserWx;
 import com.karrecy.common.core.page.TableDataInfo;
 import com.karrecy.common.utils.StringUtils;
 import com.karrecy.system.domain.bo.UserWxQuery;
-import com.karrecy.system.mapper.UserMapper;
 import com.karrecy.system.mapper.UserWxMapper;
 import com.karrecy.system.service.IUserWxService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -32,7 +30,6 @@ import java.util.Map;
 public class UserWxServiceImpl extends ServiceImpl<UserWxMapper, UserWx> implements IUserWxService {
 
     private final UserWxMapper userWxMapper;
-    private final UserMapper userMapper;
     private final FuuConfig fuuConfig;
 
     /**
@@ -40,21 +37,16 @@ public class UserWxServiceImpl extends ServiceImpl<UserWxMapper, UserWx> impleme
      * @return
      */
     @Override
-    public UserWx createNewUser() {
+    public UserWx createNewUser(Long uid) {
         return new UserWx()
                 .setAvatar("http://static.singoval.com/karrecy-fuu-run/2025/03/06/a47d546a446e40a3aba137625ac362ddjpg")
-                .setNickname("用户"+getUserCount())
+                .setNickname("用户" + uid)
                 .setPhone(null)
                 .setCanOrder(0)
                 .setCanTake(0)
                 .setIsRunner(0)
                 .setCreditScore(fuuConfig.getCreditUpperLimit())
                 .setPoints(0);
-    }
-
-    private int getUserCount() {
-        List<User> users = userMapper.selectList(new QueryWrapper<>());
-        return users.size();
     }
 
     @Override
@@ -103,8 +95,6 @@ public class UserWxServiceImpl extends ServiceImpl<UserWxMapper, UserWx> impleme
         if (params.get("updateTimeBegin") != null) {
             wrapper.between("u.update_time", params.get("updateTimeBegin"), params.get("updateTimeEnd"));
         }
-
-
 
         return wrapper;
     }

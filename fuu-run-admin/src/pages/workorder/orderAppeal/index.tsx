@@ -1,3 +1,4 @@
+import { appealStatus } from '@/utils/orderState';
 import { PageContainer } from '@ant-design/pro-layout';
 import { useRef, useState, useEffect } from 'react';
 import type { ActionType, ProColumns } from '@ant-design/pro-table';
@@ -58,12 +59,7 @@ const OrderAppealList: React.FC = () => {
   }, [searchOrderId, selectedStatus, selectedSchool]);
 
   const getStatusTag = (status?: number) => {
-    const statusMap = {
-      0: { color: 'error', text: '不通过' },
-      1: { color: 'success', text: '通过' },
-      2: { color: 'processing', text: '申诉中' },
-    };
-    const { color, text } = statusMap[status as keyof typeof statusMap] || { color: 'default', text: '未知' };
+    const { color, text } = appealStatus(status);
     return <Tag color={color}>{text}</Tag>;
   };
 
@@ -122,8 +118,9 @@ const OrderAppealList: React.FC = () => {
         orderId: record.orderId.toString()
       });
       if (response.code === 200) {
-        if (response.data?.[0]) {
-          setCurrentRow(response.data[0]);
+        const selected = response.data?.find(row => String(row.orderAppeal?.id) === String(record.id));
+        if (selected) {
+          setCurrentRow({ ...selected, legacyImageUrls: response.data?.[0]?.legacyImageUrls });
           setDetailModalVisible(true);
         } else {
           message.error('未找到申诉记录');
@@ -383,7 +380,12 @@ const OrderAppealList: React.FC = () => {
             {currentRow.orderAppeal.updateTime && (
               <Descriptions.Item label="处理时间">{currentRow.orderAppeal.updateTime}</Descriptions.Item>
             )}
-            {currentRow.imageUrls?.length > 0 && (
+            {!!currentRow.legacyImageUrls?.length && (
+              <Descriptions.Item label="该订单历史材料（未分批次）">
+                {currentRow.legacyImageUrls.map(url => <Image key={url} src={url} width={100} />)}
+              </Descriptions.Item>
+            )}
+            {!!currentRow.imageUrls?.length && (
               <Descriptions.Item label="申诉图片">
                 <Image.PreviewGroup>
                   {currentRow.imageUrls.map((url, index) => (

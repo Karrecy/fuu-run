@@ -8,7 +8,7 @@ export default {
   'menu.register': '注册',
   'menu.register-result': '注册结果',
   'menu.dashboard': '仪表盘',
-  'menu.dashboard.analysis': '分析页',
+  'menu.dashboard.analysis': '运营日报',
   'menu.dashboard.monitor': '监控页',
   'menu.dashboard.workbench': '工作台',
   'menu.exception.403': '403',

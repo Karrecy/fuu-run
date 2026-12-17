@@ -1,10 +1,10 @@
 package com.karrecy.common.utils.wx;
 
 import cn.binarywang.wx.miniapp.api.WxMaService;
-import cn.binarywang.wx.miniapp.api.impl.WxMaServiceImpl;
 import cn.binarywang.wx.miniapp.bean.WxMaSubscribeMessage;
 import lombok.RequiredArgsConstructor;
-import lombok.RequiredArgsConstructor;
+import lombok.Getter;
+import org.springframework.beans.factory.annotation.Value;
 import lombok.extern.slf4j.Slf4j;
 import me.chanjar.weixin.common.error.WxErrorException;
 import org.springframework.stereotype.Component;
@@ -22,8 +22,13 @@ import java.util.List;
 @Component
 public class WxHelper {
 
-    public static final String TEMPLATE_MSG_UN_READ = "nFzHoJjaKP8W6jdiFZkXsX6Z2A1u6O1F7wGrNAUpBlY";
-    public static final String TEMPLATE_ORDER_STATUS_CHANGE = "uQ8cRcy8jM8Rb09EUDZopOZgCLQcrxlFlGNzVez8_-w";
+    @Getter
+    @Value("${wx.templates.chat:}")
+    private String chatTemplate;
+
+    @Getter
+    @Value("${wx.templates.order:}")
+    private String orderTemplate;
 
     public static final String PAGE_CHAT = "/pages/API/chat/chat";
     public static final String PAGE_ORDER_DETAIL = "/pages/API/order/detail/detail";
@@ -36,6 +41,7 @@ public class WxHelper {
             String page,
             String templateId,
             String openid) {
+        if (templateId == null || templateId.isEmpty()) return;
         WxMaSubscribeMessage msg = new WxMaSubscribeMessage();
         msg.setData(data);
         msg.setPage(page);
@@ -47,7 +53,6 @@ public class WxHelper {
             log.error(e.getMessage(), e);
         }
     }
-
 
     /**
      * 构建订单状态消息数据

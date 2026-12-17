@@ -12,24 +12,7 @@ import {
   changeStatus,
 } from '@/services/test-swagger/ossConfigController';
 
-interface OssConfigVO {
-  ossConfigId: number;
-  configKey: string;
-  accessKey: string;
-  secretKey: string;
-  bucketName: string;
-  prefix: string;
-  endpoint: string;
-  domain: string;
-  isHttps: string;
-  region: string;
-  status: number;
-  ext1: string;
-  remark: string;
-  accessPolicy: string;
-  createTime: string;
-  updateTime: string;
-}
+type OssConfigVO = API.OssConfigVo;
 
 const OssConfigPage: React.FC = () => {
   const [createModalVisible, setCreateModalVisible] = useState<boolean>(false);
@@ -38,7 +21,7 @@ const OssConfigPage: React.FC = () => {
   const actionRef = useRef<ActionType>();
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
 
-  const handleAdd = async (fields: OssConfigVO) => {
+  const handleAdd = async (fields: API.OssConfigBo) => {
     const hide = message.loading('正在添加...');
     try {
       await add(fields);
@@ -53,7 +36,7 @@ const OssConfigPage: React.FC = () => {
     }
   };
 
-  const handleUpdate = async (fields: OssConfigVO) => {
+  const handleUpdate = async (fields: API.OssConfigBo) => {
     const hide = message.loading('正在更新...');
     try {
       await edit1({
@@ -103,8 +86,9 @@ const OssConfigPage: React.FC = () => {
     const hide = message.loading('正在修改状态...');
     try {
       await changeStatus({
-        ...record,
-        status: record.status === 0 ? 1 : 0,
+        ossConfigId: record.ossConfigId,
+        configKey: record.configKey,
+        status: '1',
       });
       hide();
       message.success('状态修改成功!');
@@ -129,8 +113,8 @@ const OssConfigPage: React.FC = () => {
       ellipsis: true,
     },
     {
-      title: '配置值',
-      dataIndex: 'configValue',
+      title: '存储桶',
+      dataIndex: 'bucketName',
       ellipsis: true,
       search: false,
     },
@@ -150,6 +134,7 @@ const OssConfigPage: React.FC = () => {
       render: (_, record) => (
         <Switch
           checked={record.status === 1}
+          disabled={record.status === 1}
           onChange={() => handleStatusChange(record)}
           checkedChildren="启用"
           unCheckedChildren="停用"
@@ -287,9 +272,8 @@ const OssConfigPage: React.FC = () => {
         ]}
         request={async (params) => {
           const msg = await list2({
-            ...params,
-            current: params.current,
-            pageSize: params.pageSize,
+            bo: { ...params, configKey: params.configKey },
+            pageQuery: { pageNum: params.current, pageSize: params.pageSize },
           });
           return {
             data: msg.rows || [],
@@ -304,7 +288,7 @@ const OssConfigPage: React.FC = () => {
         visible={createModalVisible}
         onVisibleChange={setCreateModalVisible}
         onFinish={async (value) => {
-          const success = await handleAdd(value as OssConfigVO);
+          const success = await handleAdd(value);
           if (success) {
             setCreateModalVisible(false);
           }
@@ -317,7 +301,7 @@ const OssConfigPage: React.FC = () => {
         onVisibleChange={setUpdateModalVisible}
         values={currentRow}
         onFinish={async (value) => {
-          const success = await handleUpdate(value as OssConfigVO);
+          const success = await handleUpdate(value);
           if (success) {
             setUpdateModalVisible(false);
           }

@@ -13,7 +13,7 @@
 		<nut-skeleton :title="false" width="30%" height="24px" animated row="1"> </nut-skeleton>
 	</div>
 	<div class="line"></div>
-	
+
 	<div v-show="skeletonLoading">
 		<div class="height20"></div>
 		<nut-skeleton width="100%" height="24px" title animated row="3"> </nut-skeleton>
@@ -23,9 +23,12 @@
 		<div v-if="order.orderMain.status == 0" class="box">
 			<div class="tagMy">
 				<div>
-					<span>将在 </span>
-					<nut-countdown @on-end="countdownHandleEnd()"  format="mm:ss" :end-time="countdownEnd" :start-time="countdownStart" ></nut-countdown>
-					<span> 后自动取消</span>
+					<template v-if="countdownEnd > countdownStart">
+						<span>将在 </span>
+						<nut-countdown @on-end="countdownHandleEnd" format="mm:ss" :end-time="countdownEnd" :start-time="countdownStart" ></nut-countdown>
+						<span> 后自动取消</span>
+					</template>
+					<span v-else>订单状态更新中，请稍后刷新</span>
 				</div>
 				<div></div>
 			</div>
@@ -41,14 +44,17 @@
 				</div>
 			</div>
 		</div>
-		
+
 		<!-- 待接单 -->
 		<div v-if="order.orderMain.status == 1" class="box">
 			<div class="tagMy">
 				<div>
-					<span>若无人接单,将在 </span>
-					<nut-countdown @on-end="countdownHandleEnd()"  :end-time="countdownEnd" :start-time="countdownStart" ></nut-countdown>
-					<span> 后下架并退款</span>
+					<template v-if="countdownEnd > countdownStart">
+						<span>若无人接单,将在 </span>
+						<nut-countdown @on-end="countdownHandleEnd" :end-time="countdownEnd" :start-time="countdownStart" ></nut-countdown>
+						<span> 后下架并退款</span>
+					</template>
+					<span v-else>订单状态更新中，请稍后刷新</span>
 				</div>
 				<div></div>
 			</div>
@@ -58,10 +64,10 @@
 					<nut-icon custom-color="#8a8a8a" name="/static/icons/取消订单.png"></nut-icon>
 					<span style="color: #8a8a8a;" class="o">取消订单</span>
 				</div>
-			
+
 			</div>
 		</div>
-		
+
 		<!-- 待配送 -->
 		<div v-if="order.orderMain.status == 2" class="box">
 			<div class="tagMy">
@@ -78,7 +84,7 @@
 				</div>
 			</div>
 		</div>
-		
+
 		<!-- 配送中 -->
 		<div v-if="order.orderMain.status == 3" class="box">
 			<div class="tagMy">
@@ -95,15 +101,18 @@
 				</div>
 			</div>
 		</div>
-		
+
 		<!-- 已送达 -->
 		<div v-if="order.orderMain.status == 4" class="box">
 			<div class="tagMy">
 				<div>
 					<div>跑腿员已送达，查看凭证无误后可点击确认送达，完成该订单</div>
-					<span style="font-size: small;color: gray;margin-top: 2px;">若无问题订单将于</span>
-					<nut-countdown @on-end="countdownHandleEnd()"  :end-time="countdownEnd" :start-time="countdownStart" ></nut-countdown>
-					<span style="font-size: small;color: gray;margin-top: 2px;">后由系统自动确认</span>
+					<template v-if="countdownEnd > countdownStart">
+						<span style="font-size: small;color: gray;margin-top: 2px;">若无问题订单将于</span>
+						<nut-countdown @on-end="countdownHandleEnd" :end-time="countdownEnd" :start-time="countdownStart" ></nut-countdown>
+						<span style="font-size: small;color: gray;margin-top: 2px;">后由系统自动确认</span>
+					</template>
+					<span v-else>订单状态更新中，请稍后刷新</span>
 				</div>
 				<div></div>
 			</div>
@@ -119,11 +128,11 @@
 				</div>
 				<div @click="toAppeal" class="oprea">
 					<nut-icon custom-color="#8a8a8a" name="/static/icons/订单申诉.png"></nut-icon>
-					<span style="color: #8a8a8a;" class="o">问题申诉</span>
+					<span style="color: #8a8a8a;" class="o">{{ order.hasAppeal ? '再次申诉' : '问题申诉' }}</span>
 				</div>
 			</div>
 		</div>
-		
+
 		<!-- 已取消 -->
 		<div v-if="order.orderMain.status == 5" class="box">
 			<div class="tagMy">
@@ -131,7 +140,8 @@
 					<span>取消原因：</span>
 					<span>{{order.progress.cancelReason == null ? '暂无':order.progress.cancelReason}}</span>
 					<span v-show="order.orderPayment.paymentStatus == 2">已发起退款，请耐心等待</span>
-					<span v-show="order.orderPayment.paymentStatus == 3">退款已到账</span>
+					<span v-show="order.orderPayment.paymentStatus == 3">退款已到账 {{order.orderPayment.refundAmount ? '¥' + order.orderPayment.refundAmount : ''}}</span>
+                    <span v-show="order.orderPayment.paymentStatus == 4">退款异常，请联系管理员</span>
 				</div>
 				<div></div>
 			</div>
@@ -143,7 +153,7 @@
 				</div>
 			</div>
 		</div>
-		
+
 		<!-- 已完成 -->
 		<div v-if="order.orderMain.status == 10" class="box">
 			<div class="tagMy">
@@ -160,14 +170,15 @@
 				</div>
 			</div>
 		</div>
-		
+
 		<!-- 已申诉 -->
 		<div v-if="order.orderMain.status == 11" class="box">
 			<div class="tagMy">
 				<div>
-					<div>已发起申诉</div>
+					<div>{{ order.orderPayment.paymentStatus === 1 ? '申诉审核中' : '申诉已通过' }}</div>
 					<span v-show="order.orderPayment.paymentStatus == 2">已发起退款，请耐心等待</span>
-					<span v-show="order.orderPayment.paymentStatus == 3">退款已到账</span>
+					<span v-show="order.orderPayment.paymentStatus == 3">退款已到账 {{order.orderPayment.refundAmount ? '¥' + order.orderPayment.refundAmount : ''}}</span>
+                    <span v-show="order.orderPayment.paymentStatus == 4">退款异常，请联系管理员</span>
 				</div>
 				<div></div>
 			</div>
@@ -177,17 +188,14 @@
 					<nut-icon custom-color="#8a8a8a" name="/static/icons/查看申诉.png"></nut-icon>
 					<span style="color: #8a8a8a;" class="o">查看申诉</span>
 				</div>
-				<div @click="toAppeal" class="oprea">
-					<nut-icon custom-color="#8a8a8a" name="/static/icons/订单申诉.png"></nut-icon>
-					<span style="color: #8a8a8a;" class="o">再次申诉</span>
-				</div>
-				
+
+
 			</div>
 		</div>
-		
+
 	</div>
-	
-	
+
+
 	<div class="box" v-show="order.orderMain.runnerId != null && !skeletonLoading">
 		<div class="t">跑腿员</div>
 		<div class="userBox">
@@ -202,7 +210,7 @@
 		<div class="height20"></div>
 		<nut-skeleton avatar width="100%" height="24px" title animated row="1"> </nut-skeleton>
 	</div>
-	
+
 	<div class="box" v-show="!skeletonLoading">
 		<div class="t">订单信息</div>
 		<nut-cell title="类型" :desc="order.orderMain.typeText"></nut-cell>
@@ -240,7 +248,8 @@
 						<nut-icon name="/static/icons/复制.png"></nut-icon>
 					</template>
 				</nut-cell>
-				<nut-cell title="下单时间" :desc="order.orderMain.createTime"></nut-cell>
+				<nut-cell v-if="order.hasAppeal && order.orderMain.status != 11" title="申诉记录" is-link @click="showActionProcess" />
+                <nut-cell title="下单时间" :desc="order.orderMain.createTime"></nut-cell>
 				<nut-cell v-if="order.orderMain.gender == 1" title="性别限制" desc="男"></nut-cell>
 				<nut-cell v-if="order.orderMain.gender == 2" title="性别限制" desc="不限制"></nut-cell>
 				<nut-cell v-if="order.orderMain.gender == 0" title="性别限制" desc="女"></nut-cell>
@@ -258,7 +267,7 @@
 
 	<template>
 		<nut-dialog content="确定订单已完成？" v-model:visible="visibleConfirmDialog" @cancel="visibleConfirmDialog = false" @ok="confirmSubmit" >
-			
+
 		</nut-dialog>
 		<nut-dialog title="确定取消订单？" v-model:visible="visibleCancelDialog" @cancel="visibleCancelDialog = false" @ok="cancelSubmit" >
 			<template #default>
@@ -267,9 +276,9 @@
 			<!-- 		<template #left>
 						<nut-icon name="/static/icons/RMB.png"></nut-icon>
 					</template> -->
-							
+
 				</nut-input>
-				
+
 			</template>
 		</nut-dialog>
 		<nut-popup v-model:visible="showImagePopup" position="bottom" safe-area-inset-bottom>
@@ -303,7 +312,7 @@
 			</div>
 		</nut-popup>
 		<nut-popup v-model:visible="showCompletionImagePopup" position="bottom" safe-area-inset-bottom>
-			
+
 			<div class="nut-picker__bar">
 				<div class="nut-picker__title">完成凭证</div>
 			</div>
@@ -335,7 +344,7 @@
 			</div>
 		</nut-popup>
 		<nut-popup v-model:visible="showOrderProgressPopup" position="bottom" safe-area-inset-bottom>
-			
+
 			<div class="nut-picker__bar">
 				<div class="nut-picker__title">订单跟踪</div>
 			</div>
@@ -361,7 +370,7 @@
 							<view class="stepLine" style="transform: translateY(4px);"></view>
 					   </view>
 				     </view>
-				 
+
 				     <!-- 右侧内容 -->
 				     <view class="content">
 				       <text class="status">{{ step.description }}</text>
@@ -372,52 +381,11 @@
 
 			</div>
 		</nut-popup>
-		
+
 		<nut-action-sheet v-model:visible="visible1" title="申请记录">
 			  <div class="custom-content">
 				  <scroll-view style="width: 100%;height: 100%;" scroll-y="true">
-					  <nut-collapse
-					  	v-for="(item, index) in appealList"
-					  	:key="index" 
-					  	:accordion="true"
-						 :v-model="index">
-					  	<nut-collapse-item v-if="item.orderAppeal.appealStatus == 1" title="已通过" :name="index" :value="item.orderAppeal.appealTime">	
-					  		<nut-cell title="申诉理由" :desc="item.orderAppeal.appealReason"></nut-cell>
-					  		<nut-cell title="真实姓名" >
-								<view class="container_image">
-								   <view class="image-box" v-for="(item1, index1) in item.imageUrls" :key="index">
-									  <image @click="previewAppealedImage(index,index1)" :src="item1" mode="aspectFit"  class="image-item" ></image>
-								   </view>
-								 </view>
-							</nut-cell>
-					  		<nut-cell title="更新时间" :desc="item.orderAppeal.updateTime"></nut-cell>
-							<span style="color: red;">备注：{{item.orderAppeal.remarks == '' ? '暂无':item.orderAppeal.remarks}}</span>	
-					  	</nut-collapse-item>
-					  	<nut-collapse-item v-if="item.orderAppeal.appealStatus == 0" title="已驳回" :name="index" :value="item.orderAppeal.appealTime">
-					  		<nut-cell title="申诉理由" :desc="item.orderAppeal.appealReason"></nut-cell>
-					  		<nut-cell title="真实姓名">
-					  			<view class="container_image">
-					  			   <view class="image-box" v-for="(item1, index1) in item.imageUrls" :key="index">
-					  				  <image @click="previewAppealedImage(index,index1)" :src="item1" mode="aspectFit"  class="image-item" ></image>
-					  			   </view>
-					  			 </view>
-					  		</nut-cell>
-					  		<nut-cell title="更新时间" :desc="item.orderAppeal.updateTime"></nut-cell>
-					  		<span style="color: red;">备注：{{item.orderAppeal.remarks == '' ? '暂无':item.orderAppeal.remarks}}</span>	
-					  	</nut-collapse-item>
-					  	<nut-collapse-item v-if="item.orderAppeal.appealStatus == 2" title="审核中" :name="index" :value="item.orderAppeal.appealTime">
-					  		<nut-cell title="申诉理由" :desc="item.orderAppeal.appealReason"></nut-cell>
-					  		<nut-cell title="真实姓名">
-					  			<view class="container_image">
-					  			   <view class="image-box" v-for="(item1, index1) in item.imageUrls" :key="index">
-					  				  <image @click="previewAppealedImage(index,index1)" :src="item1" mode="aspectFit"  class="image-item" ></image>
-					  			   </view>
-					  			 </view>
-					  		</nut-cell>
-					  		<nut-cell title="更新时间" :desc="item.orderAppeal.updateTime"></nut-cell>
-					  		<span style="color: red;">备注：{{item.orderAppeal.remarks == '' ? '暂无':item.orderAppeal.remarks}}</span>	
-					  	</nut-collapse-item>
-					  </nut-collapse>
+					  <appeal-history :records="appealList" />
 				  </scroll-view>
 			  </div>
 		</nut-action-sheet>
@@ -425,6 +393,10 @@
 </template>
 
 <script>
+    import AppealHistory from '@/components/AppealHistory.vue'
+    import { whenReady } from '@/request/apis/login.js'
+import { subscribe } from '@/utils/subscribe.js'
+import { orderStatus, deadlineOf } from '@/utils/orders.js'
 	import dayjs from 'dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime'; // 引入 relativeTime 插件
 	import 'dayjs/locale/zh-cn';  // 导入中文语言包
@@ -434,6 +406,7 @@
 	dayjs.locale('zh-cn');
 	import {getCancelBefore,getDetailOrderUser,getPayAgain,postCancelOrder,getConfirmOrder,getPhoneOrder,getAppealOrder} from '@/request/apis/order.js'
 	export default {
+        components: { AppealHistory },
 		data() {
 			return {
 				showPricePopup:false,
@@ -487,29 +460,19 @@
 		    }
 		},
 		onLoad(options) {
-			console.log("detail onLoad");
-			const checkOperationStatus = setInterval(() => {
-			  if (this.$store.state.appLaunch) {
-				 this.skeletonLoading = true
-				 this.config = this.$store.state.config;
-				 this.getDetail(options.id)
-				clearInterval(checkOperationStatus);
-				console.log('首页的js文件中的代码执行');
-			  }
-			}, 100); // 每100毫秒检查一次状态变化
-			
-			
+			this.orderId = options.orderId || options.id
+			this.stopReady = whenReady(this.$store, () => {
+				this.config = this.$store.state.config
+				this.getDetail(this.orderId)
+			})
 		},
-		onShow() {
-			// this.initData()
-		},	
+		onUnload() { this.stopReady?.() },
 		onPullDownRefresh() {
-			this.getDetail(this.order.orderMain.id)
-			//uni.stopPullDownRefresh()
+			this.getDetail(this.orderId)
 		},
 		methods: {
 			toHome() {
-				uni.redirectTo({
+				uni.switchTab({
 					url:"/pages/tabBar/index/index"
 				})
 			},
@@ -546,39 +509,9 @@
 					this.visibleCancelDialog = true
 				})
 			},
-			toChat() {
-				const SUBSCRIBE_ID = 'nFzHoJjaKP8W6jdiFZkXsX6Z2A1u6O1F7wGrNAUpBlY' // 模板ID
-				let that = this;
-				if (wx.requestSubscribeMessage) {
-				      wx.requestSubscribeMessage({
-				        tmplIds: [SUBSCRIBE_ID],
-				        success(res) {
-				          console.log(res);
-				        },
-				        fail(res) {
-				          console.log(res);
-				        },
-						complete() {
-							uni.navigateTo({
-								url:"/pages/API/chat/chat?orderId="+that.order.orderMain.id
-							})
-						}
-				      });
-				    } else {
-				      wx.showModal({
-				        title: '提示',
-				        content: '请更新您微信版本，来获取订阅消息功能',
-				        showCancel: false
-				      })
-				    }
-				
-			},
-			previewAppealedImage(index,index1) {
-				let images = this.appealList[index].imageUrls
-				uni.previewImage({
-					current: index1,
-					urls: images
-				});
+			async toChat() {
+				await subscribe(this.$store.state.config?.templates?.chat)
+				uni.navigateTo({ url: '/pages/API/chat/chat?orderId=' + this.order.orderMain.id })
 			},
 			showActionProcess() {
 				uni.showLoading()
@@ -599,7 +532,8 @@
 			},
 			toAppeal() {
 				uni.navigateTo({
-					url:"/pages/API/order/appeal/appeal?orderId=" + this.order.orderMain.id
+					url: '/pages/API/order/appeal/appeal?orderId=' + this.order.orderMain.id,
+					events: { submitted: () => this.getDetail(this.orderId) }
 				})
 			},
 			getPhone() {
@@ -659,11 +593,11 @@
 			},
 			formatBytes(bytes, decimals = 2) {
 				 if (bytes === 0) return '0 B';
-				
+
 				  const k = 1024; // 1KB = 1024B
 				  const dm = decimals < 0 ? 0 : decimals; // 小数点位数
 				  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB']; // 各单位
-				
+
 				  const i = Math.floor(Math.log(bytes) / Math.log(k)); // 计算字节属于哪个单位
 				  return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 			},
@@ -704,11 +638,10 @@
 				console.log(status);
 				if(status) this.collapseText = '收起订单信息'
 				else this.collapseText = '展开订单信息'
-				
+
 			},
 			countdownHandleEnd(){
-				console.log('结束及时');
-				this.getDetail(this.order.orderMain.id)
+				if (this.order.orderMain.id) this.getDetail(this.order.orderMain.id)
 			},
 			copyOrderId(id) {
 				uni.setClipboardData({
@@ -785,70 +718,55 @@
 				getDetailOrderUser(id).then(res => {
 					console.log(res);
 					let data = res.data
-					
+
 					let status = data.orderMain.status
-					if(status == 0) data.orderMain.statusText = '待支付';
-					if(status == 1) data.orderMain.statusText = '待接单';
-					if(status == 2) data.orderMain.statusText = '待配送';
-					if(status == 3) data.orderMain.statusText = '配送中';
-					if(status == 4) data.orderMain.statusText = '已送达';
-					if(status == 5) data.orderMain.statusText = '已取消';
-					if(status == 10) data.orderMain.statusText = '已完成';
-					if(status == 11) data.orderMain.statusText = '已关闭';
+					data.orderMain.statusText = orderStatus[status]
 					let serviceType = data.orderMain.serviceType
 					if(serviceType == 0) data.orderMain.serviceTypeText = '帮取送'
 					if(serviceType == 1) data.orderMain.serviceTypeText = '帮买'
 					if(serviceType == 2) data.orderMain.serviceTypeText  = '万能帮'
 					data.orderMain.typeText = data.orderMain.serviceTypeText + '-' + data.orderMain.tag
-					
+
 					let attachFiles = data.attachFiles
 					for (var i = 0; i < attachFiles.length; i++) {
 						attachFiles[i].fileSize = that.formatBytes(attachFiles[i].fileSize)
 						attachFiles[i].icon = that.getFileIcon(attachFiles[i].fileType)
 					}
 					data.attachFiles = attachFiles
-					
+
 					if(data.completionImages.length != 0) {
 						let tmpList = this.convertCompletionImages(data.completionImages)
 						this.defaultCompletionImageList = tmpList
 					}
-					
-					if(data.orderMain.status == 0) {
-						const createTimestamp = dayjs(data.orderMain.createTime, "YYYY-MM-DD HH:mm:ss").valueOf();
-						const nowstamp = dayjs(Date.now(), "YYYY-MM-DD HH:mm:ss").valueOf();
-						const stamp =this.config.payCancelTtl*60*1000 + 2000 - (nowstamp - createTimestamp)
-						this.countdownEnd = Date.now() + stamp 
-					}
-					if(data.orderMain.status == 1) {
-						const createTimestamp = dayjs(data.orderMain.createTime, "YYYY-MM-DD HH:mm:ss").valueOf();
-						const nowstamp = dayjs(Date.now(), "YYYY-MM-DD HH:mm:ss").valueOf();
-						const stamp =data.orderMain.autoCancelTtl*1000 + 2000 - (nowstamp - createTimestamp)
-						this.countdownEnd = Date.now() + stamp 
-					}
-					if(data.orderMain.status == 4) {
-						const createTimestamp = dayjs(data.orderMain.createTime, "YYYY-MM-DD HH:mm:ss").valueOf();
-						const nowstamp = dayjs(Date.now(), "YYYY-MM-DD HH:mm:ss").valueOf();
-						const stamp =this.config.autoCompleteTtl*60*1000*60 + 2000 - (nowstamp - createTimestamp)
-						this.countdownEnd = Date.now() + stamp 
-					}
-					this.order = data
-					
+
+					this.countdownStart = Date.now()
+					this.countdownEnd = deadlineOf(data, this.config)
+                    this.order = data
+
 					that.skeletonLoading = false
 					uni.stopPullDownRefresh()
-					
+
 					this.buildTimeLine()
-					
+
 				}).catch(err => {
-					console.log(err);
-					uni.showToast({
-						title:err,
-						icon:'none',
-						duration:3000
+					uni.stopPullDownRefresh()
+					if (!this.skeletonLoading) {
+						uni.showToast({ title: String(err), icon: 'none' })
+						return
+					}
+					uni.showModal({
+						title: '暂时无法查看订单', content: String(err),
+						confirmText: '重试', cancelText: '返回',
+						success: ({ confirm }) => {
+							if (confirm) this.getDetail(id)
+							else if (getCurrentPages().length > 1) uni.navigateBack()
+							else uni.switchTab({ url: '/pages/tabBar/index/index' })
+						}
 					})
 				})
 			},
 			getCountEnd() {
-				
+
 			},
 			getFileIcon(extension) {
 				// 定义文件类型及其图标
@@ -887,7 +805,7 @@
 				let orderMain = this.order.orderMain
 				let orderProgress = this.order.progress
 				let orderPayment = this.order.orderPayment
-				
+
 				let createTime = orderMain.createTime //创建时间
 				let paymentTime = orderPayment.paymentTime //付款时间
 				let refundPendingTime = orderPayment.refundPendingTime //开始退款时间
@@ -897,7 +815,7 @@
 				let deliveredTime = orderProgress.deliveredTime //送达时间
 				let completedTime = orderProgress.completedTime //完成时间
 				let cancelTime = orderProgress.cancelTime //取消时间
-				
+
 				let times = [
 					  { time: createTime, description: "订单已提交" },
 					  { time: paymentTime, description: "支付成功" },
@@ -957,7 +875,7 @@
 	      border-radius: 12px;
 	      padding: 16px;
 	    }
-	    
+
 	    /* 价格项样式 */
 	    .priceChild {
 	      display: flex;
@@ -966,31 +884,31 @@
 	      font-size: 15px;
 	      line-height: 1.5;
 	    }
-	    
+
 	    .priceChild:not(:last-child) {
 	      margin-bottom: 8px;
 	    }
-	    
+
 	    /* 左侧文字 */
 	    .left {
 	      color: #666;
 	      flex-shrink: 0;
 	    }
-	    
+
 	    /* 中间虚线 */
 	    .fill {
 	      flex: 1;
 	      margin: 0 12px;
 	      border-bottom: 1px dashed #ddd;
 	    }
-	    
+
 	    /* 右侧金额 */
 	    .right {
 	      color: #333;
 	      font-weight: 500;
 	      flex-shrink: 0;
 	    }
-	    
+
 	    /* 总金额特殊样式 */
 	    .priceChild:first-child .right {
 	      color: #ff6b6b;
@@ -1042,32 +960,32 @@
 		background-color: grey;
 		float: left;
 	}
-	
+
 	/* 右侧内容 */
 	.content {
 	  display: flex;
 	  flex-direction: column;
 	}
-	
+
 	.status {
 	  font-size: 28rpx;
 	  font-weight: bold;
 	  margin-bottom: 5rpx;
 	}
-	
+
 	.time {
 	  font-size: 24rpx;
 	  color: #999;
 	}
 
-	
-	
-	
-	
+
+
+
+
 	.nut-uploader {
 		justify-content: space-between;
 	}
-	
+
 	.nut-uploader__upload {
 		margin: 0 10px 10px 0;
 	}
@@ -1176,14 +1094,14 @@
 		    border-radius: 10px 10px 0 0;
 		    transform: translateY(-9px);
 	}
-	
-	
+
+
 	.container_image {
 	display: flex;
 		flex-wrap: wrap;
 		justify-content: space-between;
 		padding: 10px;
-	  
+
 	}
 	.container_image .image-box image {
 		width: 100% !important;
@@ -1194,7 +1112,7 @@
 		height: 100px;
 		margin-top: 2px;
 	}
-	
+
 	.image-item {
 	    width: 100%;
 	    height: 100%;
@@ -1202,5 +1120,5 @@
 	.nut-popup {
 		max-height: 70% !important;
 	}
-	
+
 </style>

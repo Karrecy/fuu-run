@@ -38,7 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-
 /**
  * 登录服务
  */
@@ -56,7 +55,6 @@ public class LoginService {
     private final IUserService userService;
     private final IUserWxService userWxService;
 
-    private final IUserWxService walletService;
     private final WalletMapper walletMapper;
 
     private final EmailService emailService;
@@ -123,7 +121,7 @@ public class LoginService {
             //自动注册
             user = userService.buildUser(UserType.COMMON_USER.getCode(), DeviceType.WX);
             userMapper.insert(user);
-            userWx = userWxService.createNewUser();
+            userWx = userWxService.createNewUser(user.getUid());
             userWx.setUid(user.getUid());
             userWx.setOpenid(openid);
             userWxMapper.insert(userWx);
@@ -152,6 +150,9 @@ public class LoginService {
 
     }
     private void checkLogin(User user, LoginBody loginBody) {
+        if ("!setup-required".equals(user.getUserPc().getPassword())) {
+            throw new ServiceException("后台账号未初始化，请由部署人员设置初始密码");
+        }
         boolean checkpw = BCrypt.checkpw(loginBody.getPassword(), user.getUserPc().getPassword());
         if (!checkpw) {
             throw new UserPasswordNotMatchException();
@@ -180,7 +181,6 @@ public class LoginService {
         loginUser.setLoginTime(LocalDateTime.now());
         return loginUser;
     }
-
 
     private User loadUserByUsername(String username) {
         UserPc userPc = userPcMapper.selectOne(new LambdaQueryWrapper<UserPc>()

@@ -70,6 +70,7 @@ CREATE TABLE `money_recode`  (
   `update_time` datetime NOT NULL COMMENT '审核时间',
   `create_time` datetime NOT NULL COMMENT '创建时间',
   `feedback` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '审核反馈',
+  INDEX idx_withdraw_pending (uid, status),
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_uid`(`uid` ASC) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 10 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '提现审核表' ROW_FORMAT = DYNAMIC;
@@ -112,7 +113,9 @@ CREATE TABLE `order_attachment`  (
   `file_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '文件地址',
   `file_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '文件后缀',
   `file_size` int NOT NULL COMMENT '文件大小字节',
-  `type` int NOT NULL COMMENT '类型 1订单附件 2完成凭证 3申诉凭证',
+  `type` int NOT NULL COMMENT '类型 1图片 2文件 3完成凭证 6申诉凭证',
+  appeal_id bigint NULL COMMENT '对应申诉，历史材料可能为空',
+  INDEX idx_attachment_scope (order_id, type, appeal_id),
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_order_id`(`order_id` ASC) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 126 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci ROW_FORMAT = DYNAMIC;
@@ -163,6 +166,9 @@ CREATE TABLE `order_main`  (
   `create_time` datetime NOT NULL COMMENT '创建时间',
   `user_id` bigint NOT NULL COMMENT '用户id',
   `runner_id` bigint NULL DEFAULT NULL COMMENT '跑腿id',
+  deadline_at datetime NULL COMMENT '当前订单阶段的截止时间',
+  INDEX idx_order_deadline (deadline_at, status),
+  INDEX idx_hall (school_id, status, create_time, id),
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_school_id`(`school_id` ASC) USING BTREE,
   INDEX `idx_user_id`(`user_id` ASC) USING BTREE,
@@ -181,13 +187,20 @@ CREATE TABLE `order_payment`  (
   `order_id` bigint NOT NULL COMMENT '订单ID',
   `additional_amount` decimal(10, 2) NULL DEFAULT NULL COMMENT '附加金额',
   `actual_payment` decimal(10, 2) NULL DEFAULT NULL COMMENT '实付金额',
-  `payment_status` tinyint NOT NULL COMMENT '支付状态 0未支付 1已支付 2退款中 3已退款',
+  `payment_status` tinyint NOT NULL COMMENT '支付状态 0未支付 1已支付 2退款中 3已退款 4退款异常',
   `payment_time` datetime NULL DEFAULT NULL COMMENT '付款时间',
   `refund_pending_time` datetime NULL DEFAULT NULL COMMENT '退款中时间',
   `refund_time` datetime NULL DEFAULT NULL COMMENT '退款时间',
   `is_couponed` tinyint NOT NULL COMMENT '是否使用优惠券 0 否 1 是',
   `coupon_id` bigint NULL DEFAULT NULL COMMENT '优惠券ID',
   `discount_amount` decimal(10, 2) NULL DEFAULT NULL COMMENT '优惠金额',
+  refund_amount decimal(10,2) NULL COMMENT '退款申请金额，到账以退款成功状态为准',
+  agent_id bigint NULL COMMENT '下单时校区代理',
+  platform_share decimal(10,2) NULL,
+  agent_share decimal(10,2) NULL,
+  runner_share decimal(10,2) NULL,
+  INDEX idx_payment_time (payment_time),
+  INDEX idx_refund_time (refund_time),
   PRIMARY KEY (`order_id`) USING BTREE,
   INDEX `idx_coupon_id`(`coupon_id` ASC) USING BTREE
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci ROW_FORMAT = DYNAMIC;
@@ -651,7 +664,6 @@ INSERT INTO `role_perm` VALUES (3, 2202);
 INSERT INTO `role_perm` VALUES (3, 2203);
 INSERT INTO `role_perm` VALUES (3, 2301);
 INSERT INTO `role_perm` VALUES (3, 2302);
-INSERT INTO `role_perm` VALUES (3, 2303);
 INSERT INTO `role_perm` VALUES (3, 2304);
 INSERT INTO `role_perm` VALUES (3, 2305);
 INSERT INTO `role_perm` VALUES (3, 2306);
@@ -836,6 +848,7 @@ CREATE TABLE `statistics_daily`  (
   `new_runners` int NOT NULL DEFAULT 0 COMMENT '新增跑腿用户数',
   `active_runners` int NOT NULL DEFAULT 0 COMMENT '活跃跑腿用户数',
   `create_time` date NOT NULL COMMENT '创建时间',
+  INDEX idx_daily_date (create_time),
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 115 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '每日数据统计表' ROW_FORMAT = DYNAMIC;
 
@@ -864,6 +877,13 @@ CREATE TABLE `tags`  (
 -- ----------------------------
 -- Records of tags
 -- ----------------------------
+INSERT INTO tags (school_id, name, service_type, create_time, create_id, update_time, update_id) VALUES
+(4,'快递',0,NOW(),226,NOW(),226),
+(4,'外卖',0,NOW(),226,NOW(),226),
+(4,'餐饮',1,NOW(),226,NOW(),226),
+(4,'日用品',1,NOW(),226,NOW(),226),
+(4,'打印资料',2,NOW(),226,NOW(),226),
+(4,'代排队',2,NOW(),226,NOW(),226);
 
 -- ----------------------------
 -- Table structure for user
@@ -886,7 +906,9 @@ CREATE TABLE `user`  (
 -- ----------------------------
 -- Records of user
 -- ----------------------------
-INSERT INTO `user` VALUES (100, 0, '2024-11-30 08:28:07', '2025-06-05 19:18:56', '27.148.88.246', '中国|福建省|福州市|电信', 0, 100, '2025-04-18 03:27:22', 100);
+INSERT INTO `user` (uid,device_type,create_time,login_time,login_ip,login_region,user_type,create_id,update_time,update_id) VALUES
+(100,0,NOW(),NOW(),'127.0.0.1','本地',0,100,NOW(),100),
+(226,0,NOW(),NOW(),'127.0.0.1','本地',1,100,NOW(),100);
 
 -- ----------------------------
 -- Table structure for user_pc
@@ -914,7 +936,10 @@ CREATE TABLE `user_pc`  (
 -- ----------------------------
 -- Records of user_pc
 -- ----------------------------
-INSERT INTO `user_pc` VALUES (100, 100, 'admin', '$2a$10$MFUq99MOgltc0S9VcbNqFezQajdnKDrLZbj9F0Ihb7uVeQXf413LK', '15612345678', '阿涛', 'url', 'url', 1, 1, 'https://qiniu.singoval.com/2025/04/18/c41ba14aedd74e23af8f5e9d74784ec0jpg', '1162251585@qq.com', 1);
+-- 初始密码只在首次配置时由 FUU_ADMIN_INITIAL_PASSWORD、FUU_AGENT_INITIAL_PASSWORD 写入。
+INSERT INTO user_pc (id,uid,username,password,phone,name,sex,status,avatar,email_enable) VALUES
+(100,100,'admin','!setup-required','00000000000','平台管理员',0,1,'',0),
+(101,226,'agent','!setup-required','00000000001','示例校区代理',0,1,'',0);
 
 -- ----------------------------
 -- Table structure for user_wx
@@ -947,8 +972,8 @@ CREATE TABLE `user_wx`  (
 DROP TABLE IF EXISTS `wallet`;
 CREATE TABLE `wallet`  (
   `uid` bigint NOT NULL COMMENT 'uid',
-  `withdrawn` decimal(10, 2) NOT NULL COMMENT '当前余额',
-  `balance` decimal(10, 2) NOT NULL COMMENT '已提现',
+  `withdrawn` decimal(10, 2) NOT NULL COMMENT '已提现',
+  `balance` decimal(10, 2) NOT NULL COMMENT '当前余额',
   `create_time` datetime NOT NULL COMMENT '创建时间',
   `update_time` datetime NOT NULL COMMENT '更新时间',
   PRIMARY KEY (`uid`) USING BTREE
@@ -957,6 +982,14 @@ CREATE TABLE `wallet`  (
 -- ----------------------------
 -- Records of wallet
 -- ----------------------------
-INSERT INTO `wallet` VALUES (100, 0.00, 2.61, '2025-02-18 11:43:19', '2025-06-05 14:11:39');
+INSERT INTO wallet (uid,withdrawn,balance,create_time,update_time) VALUES
+(100,0.00,0.00,NOW(),NOW()),
+(226,0.00,0.00,NOW(),NOW());
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  id tinyint NOT NULL PRIMARY KEY,
+  settings json NOT NULL,
+  updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='后台运行设置';

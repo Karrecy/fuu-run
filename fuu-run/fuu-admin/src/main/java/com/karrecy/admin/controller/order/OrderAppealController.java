@@ -69,7 +69,7 @@ public class OrderAppealController extends BaseController {
      */
     @PostMapping
     @SaCheckPermission("order:appeal:submit")
-    public R<Void> submitAppeal(@RequestBody OrderAppealDTO orderAppealDTO) {
+    public R<Void> submitAppeal(@javax.validation.Valid @RequestBody OrderAppealDTO orderAppealDTO) {
         orderAppealService.submit(orderAppealDTO);
         return R.ok();
     }

@@ -33,7 +33,7 @@ const MyFlow: React.FC = () => {
 
   // 定义流水类型
   const getFlowType = (type?: number) => {
-    const typeMap = {
+    const typeMap: Record<number, { text: string; color: string }> = {
       0: { text: '订单收益', color: 'success' },
       1: { text: '跑腿提现', color: 'warning' },
       2: { text: '代理提现', color: 'error' },
@@ -42,8 +42,8 @@ const MyFlow: React.FC = () => {
     return type !== undefined ? typeMap[type] || defaultType : defaultType;
   };
 
-  const renderProfit = (val: number | null) => {
-    if (val === null) {
+  const renderProfit = (val?: number | null) => {
+    if (val == null) {
       return <span>¥0.00</span>;
     }
     const amount = Number(val);
@@ -89,7 +89,7 @@ const MyFlow: React.FC = () => {
       width: 120,
       align: 'right',
       hideInSearch: true,
-      render: (val) => renderProfit(val),
+      render: (_, row) => renderProfit(row.profitAgent),
     },
     {
       title: '跑腿收益',
@@ -97,7 +97,7 @@ const MyFlow: React.FC = () => {
       width: 120,
       align: 'right',
       hideInSearch: true,
-      render: (val) => renderProfit(val),
+      render: (_, row) => renderProfit(row.profitRunner),
     },
     {
       title: '用户收益',
@@ -105,7 +105,7 @@ const MyFlow: React.FC = () => {
       width: 120,
       align: 'right',
       hideInSearch: true,
-      render: (val) => renderProfit(val),
+      render: (_, row) => renderProfit(row.profitUser),
     },
     {
       title: '平台收益',
@@ -113,7 +113,7 @@ const MyFlow: React.FC = () => {
       width: 120,
       align: 'right',
       hideInSearch: true,
-      render: (val) => renderProfit(val),
+      render: (_, row) => renderProfit(row.profitPlat),
     },
     {
       title: '创建时间',

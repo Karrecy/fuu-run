@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 提交申诉 提交申诉 POST /order/appeal */
 export async function submitAppeal(body: API.OrderAppealDTO, options?: { [key: string]: any }) {

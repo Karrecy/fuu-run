@@ -12,13 +12,7 @@
 					<nut-tag v-if="item.serviceType == 1" custom-color="#f9e2c0" text-color="#ef940d">帮买</nut-tag>
 					<nut-tag v-if="item.serviceType == 2" custom-color="#f9dfff" text-color="#e077ec">万能帮</nut-tag>
 					<span class="tag">{{item.tag}}</span>
-					<span v-if="item.status == 0" class="status">待支付</span>
-					<span v-if="item.status == 1" class="status">待接单</span>
-					<span v-if="item.status == 2" class="status">进行中</span>
-					<span v-if="item.status == 3" class="status">已送达</span>
-					<span v-if="item.status == 4" class="status">已取消</span>
-					<span v-if="item.status == 10" class="status">已完成</span>
-					<span v-if="item.status == 11" class="status">已申诉</span>
+					<span class="status">{{ orderStatus[item.status] }}</span>
 				</div>
 				<div class="orderAddress">
 					<div class="left">
@@ -63,13 +57,7 @@
 					<nut-tag v-if="item.serviceType == 1" custom-color="#f9e2c0" text-color="#ef940d">帮买</nut-tag>
 					<nut-tag v-if="item.serviceType == 2" custom-color="#f9dfff" text-color="#e077ec">万能帮</nut-tag>
 					<span class="tag">{{item.tag}}</span>
-					<span v-if="item.status == 0" class="status">待支付</span>
-					<span v-if="item.status == 1" class="status">待接单</span>
-					<span v-if="item.status == 2" class="status">进行中</span>
-					<span v-if="item.status == 3" class="status">已送达</span>
-					<span v-if="item.status == 4" class="status">已取消</span>
-					<span v-if="item.status == 10" class="status">已完成</span>
-					<span v-if="item.status == 11" class="status">已申诉</span>
+					<span class="status">{{ orderStatus[item.status] }}</span>
 				</div>
 				<div class="orderAddress">
 					<div class="left">
@@ -109,6 +97,8 @@
 </template>
 
 <script>
+	import { whenReady } from '@/request/apis/login.js'
+    import { orderStatus, resetOrders, loadOrders } from '@/utils/orders.js'
 	import dayjs from 'dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime'; // 引入 relativeTime 插件
 	import 'dayjs/locale/zh-cn';  // 导入中文语言包
@@ -123,6 +113,9 @@
 		data() {
 			return {
 				skeletonLoading:true,
+                orderStatus,
+                listRevision: 0,
+                listLoading: false,
 				currSchool: null,
 				tabValue: 0,
 				title: 'Hello',
@@ -137,12 +130,22 @@
 				hasMore: true
 			}
 		},
-		onLoad() {
-			this.skeletonLoading = true
-			this.initData()
-			this.getList()
+		onShow() {
+			this.stopReady = whenReady(this.$store, () => {
+				if (!this.$store.state.currSchool?.id) return
+				if (!this.currSchool || this.currSchool.id !== this.$store.state.currSchool.id) {
+					this.initData()
+				}
+				this.resizePage()
+				this.getList()
+			})
 		},
-		onReachBottom() {
+		onHide() { this.stopReady?.() },
+		onUnload() {
+			this.stopReady?.()
+			this.listRevision++
+		},
+        onReachBottom() {
 			if (this.hasMore) {
 				this.getList(); // 触底时加载更多
 			}
@@ -172,37 +175,13 @@
 				this.queryParams.schoolId = this.currSchool.id
 			},
 			resizePage() {
-				this.queryParams.pageNum = 1;
-				this.queryParams.pageSize = 20;
-				this.rows = [];
-				this.total = 0;
-				this.hasMore = true
-			},
-			getList() {
-				getListOrderHall(this.queryParams).then(res => {
-					console.log(res);
-					let data = res.rows
-					for (var i = 0; i < data.length; i++) {
-						data[i].timeAgo = dayjs(data[i].createTime).fromNow()
-					}
-					res.rows = data
-					this.total = res.total
-					this.rows.push(...res.rows)
-					this.queryParams.pageNum += 1;
-					this.hasMore = res.rows.length > 0
-					
-					this.skeletonLoading = false
-					uni.stopPullDownRefresh();
-				}).catch(err => {
-					uni.showToast({
-						title:err,
-						icon:"none",
-						duration:3000
-					})
-				})
-			},
-		}
-	}
+                resetOrders(this)
+            },
+            getList() {
+                return loadOrders(this, getListOrderHall, time => dayjs(time).fromNow())
+            }
+        }
+    }
 </script>
 
 <style>

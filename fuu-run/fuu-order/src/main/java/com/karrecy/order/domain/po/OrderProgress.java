@@ -25,7 +25,7 @@ public class OrderProgress implements Serializable {
     /**
      * 订单id
      */
-    @TableId(value = "order_id", type = IdType.AUTO)
+    @TableId(value = "order_id", type = IdType.INPUT)
     private Long orderId;
 
     /**
@@ -81,6 +81,5 @@ public class OrderProgress implements Serializable {
      */
     @TableField("cancel_user_id")
     private Long cancelUserId;
-
 
 }

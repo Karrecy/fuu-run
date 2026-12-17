@@ -2,46 +2,45 @@
 import { request } from '@/request/request.js'
 import {getSchool} from "@/request/apis/school.js";
 
-export const login = async function () {
-  // let isLogined = await checkLogin();
-  if (true) {
-    uni.showLoading({
-      title: "登陆中...",
-      duration: 2000,
-    });
-    let code = await getCode();
-    let loginRes = await xcxLogin({ xcxCode: code });
-    let token = loginRes.data.token;
-    uni.setStorageSync("token", token);
+// 通知直达详情时，首页可能还没有完成登录。
+export function whenReady(store, callback) {
+  if (store.state.appLaunch) {
+    callback()
+    return
   }
-  let info = await getInfo();
-  console.log(info);
-  // 在这里使用 this.$store 需要确保上下文正确
-  this.$store.commit("login", info.data.user);
-  this.$store.commit("setConfig", info.data.config);
-  checkSchool.call(this);  // 确保 this 指向 Vue 实例
-};
-
-async function getCode() {
-  const code = await getLoginCode();
-  return code;
+  const stop = store.watch(state => state.appLaunch, ready => {
+    if (!ready) return
+    stop()
+    callback()
+  })
+  return stop
 }
 
-function checkSchool() {
-  let school = uni.getStorageSync("currentSchool");
-  if (school == null || school == undefined || school == "") {
-	  this.$store.commit("setAppLaunch", true);
-    uni.navigateTo({
-      url: "/pages/API/school/select/select",
-    });
-  } else {
-    getSchool(school.id).then((res) => {
-      console.log(res);
-      this.$store.commit("setSchool", res.data);
-      uni.setStorageSync("currentSchool", res.data);
-	  this.$store.commit("setAppLaunch", true);
-    });
+let task
+export function login() {
+  if (!task) task = signIn(this.$store).finally(() => { task = null })
+  return task
+}
+
+async function signIn(store) {
+  const existing = uni.getStorageSync('token')
+  const active = existing && (await checkLogin().catch(() => null))?.data
+  if (!active) {
+    const code = await getLoginCode()
+    const response = await xcxLogin({ xcxCode: code })
+    uni.setStorageSync('token', response.data.token)
   }
+  const { data } = await getInfo()
+  store.commit('login', data.user)
+  store.commit('setConfig', { ...data.config, templates: data.templates })
+  const school = uni.getStorageSync('currentSchool')
+  if (school?.id) {
+    const res = await getSchool(school.id)
+    store.commit('setSchool', res.data)
+    uni.setStorageSync('currentSchool', res.data)
+  }
+  store.commit('setAppLaunch', true)
+  if (!school?.id) uni.navigateTo({ url: '/pages/API/school/select/select' })
 }
 
 const getLoginCode = () => {

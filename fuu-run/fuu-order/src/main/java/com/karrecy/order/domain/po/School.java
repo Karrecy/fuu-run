@@ -14,6 +14,10 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import javax.validation.constraints.AssertTrue;
+import javax.validation.constraints.DecimalMin;
+import javax.validation.constraints.Digits;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 
@@ -98,7 +102,18 @@ public class School extends BaseEntity implements Serializable {
      */
     @TableField("floor_price")
     @NotNull(message = "必须设置订单底价")
+    @DecimalMin(value = "0", message = "底价不能为负数")
+    @Digits(integer = 8, fraction = 2, message = "底价最多保留两位小数")
     private BigDecimal floorPrice;
 
+    @JsonIgnore
+    @AssertTrue(message = "每项分成应在 0 到 100 之间，合计必须大于 0")
+    public boolean isShareValid() {
+        return profitPlat != null && profitAgent != null && profitRunner != null
+                && profitPlat >= 0 && profitPlat <= 100
+                && profitAgent >= 0 && profitAgent <= 100
+                && profitRunner >= 0 && profitRunner <= 100
+                && profitPlat + profitAgent + profitRunner > 0;
+    }
 
 }

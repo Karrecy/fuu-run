@@ -14,7 +14,6 @@ import com.karrecy.order.domain.vo.OrderDetailVO;
 import com.karrecy.order.service.IOrderMainService;
 import com.karrecy.payment.domain.vo.PayedVO;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,7 +28,6 @@ import java.util.Map;
  */
 @RestController
 @RequiredArgsConstructor
-@Slf4j
 @RequestMapping("/order/order")
 public class OrderController extends BaseController {
 
@@ -43,7 +41,6 @@ public class OrderController extends BaseController {
     @PostMapping("/add")
     @SaCheckPermission("order:order:add")
     public R<PayedVO> add(@Validated @RequestBody OrderSubmitDTO orderSubmitDTO) {
-        log.info(orderSubmitDTO.toString());
         PayedVO result = orderMainService.submit(orderSubmitDTO);
         return R.ok(result);
     }

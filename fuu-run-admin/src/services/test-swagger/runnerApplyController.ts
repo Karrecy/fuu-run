@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 处理申请 处理申请 PUT /system/runnerApply/edit */
 export async function edit(body: API.RunnerApply, options?: { [key: string]: any }) {

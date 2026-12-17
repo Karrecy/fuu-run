@@ -49,7 +49,8 @@
 ### 前端技术栈
 | 技术 | 说明 | 版本 | 官网 |
 | --- | --- | --- | --- |
-| Vue | 前端框架 | 3.x | [https://vuejs.org](https://vuejs.org) |
+| React | 管理后台 | 18.x | [https://react.dev](https://react.dev) |
+| Vue | 小程序端 | 3.x | [https://vuejs.org](https://vuejs.org) |
 | Ant Design Pro | 后台UI框架 | 4.x | [https://pro.ant.design](https://pro.ant.design) |
 | Uni-app | 跨平台框架 | 3.x | [https://uniapp.dcloud.io](https://uniapp.dcloud.io) |
 
@@ -57,7 +58,7 @@
 
 ## 🎯 项目简介
 
-福U跑腿是一款专注于校园场景的综合性跑腿服务平台，采用前后端分离架构，基于 Spring Boot + Vue + Uni-app 开发。本项目致力于解决校园内快递代取、餐食代购等日常跑腿需求，为校园师生提供便捷、安全、高效的跑腿服务。
+福U跑腿是一款专注于校园场景的综合性跑腿服务平台，采用前后端分离架构，基于 Spring Boot + React + Uni-app（Vue 3）开发。本项目致力于解决校园内快递代取、餐食代购等日常跑腿需求，为校园师生提供便捷、安全、高效的跑腿服务。
 
 
 
@@ -69,7 +70,7 @@
 │
 ├── docImgs/                   # 系统图例展示
 │
-├── fuu-fun/                   # 后端服务
+├── fuu-run/                   # 后端服务
 │   ├── fuu-admin/   		   # 服务入口模块
 │   ├── fuu-common/   		   # 通用工具模块
 │   ├── fuu-framework/   	   # 框架模块
@@ -79,13 +80,13 @@
 │   ├── fuu-system/   		   # 系统管理模块
 │   └── pom.xml                # 父pom文件
 │
-├── fuu-fun-admin/             # 管理端前端 (Antd-Pro)
+├── fuu-run-admin/             # 管理端前端 (Antd-Pro)
 │   ├── config/                # 配置文件
 │   ├── public/                # 静态资源
 │   ├── src/                   # 源代码
 │   └── ...                    # 其他配置文件
 │
-├── fuu-fun-uni/               # 小程序端 (uniapp)
+├── fuu-run-uni/               # 小程序端 (uniapp)
 │   ├── common/           	   # 公共模块
 │   ├── pages/                 # 页面目录
 │   ├── static/                # 静态文件
@@ -143,9 +144,9 @@
 
 ##### 🟠**高并发**
 
-- 基于 Redisson 实现分布式锁，保证订单接单等关键操作的并发安全
-- Redis 队列实现异步任务处理机制：
-  - 支付和退款回调的异步处理
+- 接单、取消、确认共用订单行锁，避免重复接单和重复结算
+- 支付和退款回调在处理成功后应答，重复通知不会重复记账
+- Redis 延迟队列处理订单超时任务
   - 订单超时自动取消机制
   - 订单自动完成处理
 - 基于 Redisson 对 Redis队列进行封装，降低编码维护成本，提高可用性
@@ -220,14 +221,17 @@
 #### 配置步骤
 1. 克隆项目到本地
 2. 创建数据库 `fuudb`
-3. 执行 `init.sql` 初始化数据库
+3. 空库执行 `init.sql`。从 1.0.x 升级到 1.1.0 请先备份，只执行 [增量脚本](./deployment/migrations/1.1.0.sql)
 4. 配置 `application.yml`：
+   - 数据库连接、Redis 和登录密钥 `FUU_JWT_SECRET`
    - 高德地图 API Key
    - 微信小程序配置
    - 微信支付配置
    - OSS 存储配置
-5. 导入支付密钥文件至 `recourse/cert/` 目录
+5. 使用微信支付时，通过 `WX_KEY_PATH` 和 `WX_CERT_PATH` 指定商户私钥和证书路径
 6. 构建并运行项目
+
+新库首次启动前，给后端设置环境变量 `FUU_ADMIN_INITIAL_PASSWORD`（平台 `admin`）和 `FUU_AGENT_INITIAL_PASSWORD`（校区 `agent`），各 8～20 位。已有账号沿用原密码。
 
 ### 前端部署
 
@@ -242,20 +246,20 @@
 
 - 部署步骤：
   1. 使用 HBuilder X 打开 `fuu-run-uni`
-  2. 配置微信小程序 AppID
+  2. 配置微信小程序 AppID，在 `config/endpoints.js` 填写服务地址
   3. 安装依赖：`npm install`
   4. 运行到微信开发者工具
 
 #### 管理后台
 - 环境要求：
-  - Node.js 16.13.1
-  - npm 8.1.2
+  - Node.js 22.18.0
+  - pnpm 8.15.9
 
 - 开发工具：VSCode
 - 部署步骤：
   1. 打开 `fuu-run-admin`
-  2. 安装依赖：`npm install`
-  3. 启动开发服务器：`npm run start:dev`
+  2. 安装依赖：`pnpm install --frozen-lockfile`
+  3. 启动开发服务器：`pnpm dev`
 
 ## 🚀 服务器部署
 

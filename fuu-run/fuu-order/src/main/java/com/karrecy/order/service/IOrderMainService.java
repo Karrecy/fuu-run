@@ -1,7 +1,6 @@
 package com.karrecy.order.service;
 
 import com.karrecy.common.core.domain.PageQuery;
-import com.karrecy.common.core.domain.entity.StatisticsDaily;
 import com.karrecy.common.core.page.TableDataInfo;
 import com.karrecy.order.domain.dto.OrderCancelDTO;
 import com.karrecy.order.domain.dto.OrderCompleteDTO;
@@ -14,7 +13,6 @@ import com.karrecy.order.domain.vo.OrderDetailVO;
 import com.karrecy.payment.domain.vo.PayedVO;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 
 /**
  * <p>
@@ -118,17 +116,5 @@ public interface IOrderMainService extends IService<OrderMain> {
      */
     void refund(Long orderId, BigDecimal amount);
 
-    /**
-     * 统计订单数据
-     * @param statistics
-     */
-    void calculateOrderStatistics(StatisticsDaily statistics, LocalDate lastDay, LocalDate today);
-
-    /**
-     * 统计金额数据
-     * @param statistics
-     */
-    void calculateFinancialStatistics(StatisticsDaily statistics, LocalDate lastDay, LocalDate today);
-
-    void confirmTest(Long orderId);
+    void expire(Long orderId, com.karrecy.common.enums.OrderStatus expected);
 }

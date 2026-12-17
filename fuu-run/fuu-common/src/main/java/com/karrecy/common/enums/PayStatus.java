@@ -20,7 +20,8 @@ public enum PayStatus {
     /**
      * 已退款
      */
-    REFUNDED(3);
+    REFUNDED(3),
+    REFUND_FAILED(4);
 
     private final Integer code;
 

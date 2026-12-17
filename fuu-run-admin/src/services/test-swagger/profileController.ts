@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 修改用户 修改用户 PUT /system/profile */
 export async function updateProfile(body: API.ProfileUpdateDTO, options?: { [key: string]: any }) {

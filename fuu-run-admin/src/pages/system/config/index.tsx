@@ -31,7 +31,7 @@ const ConfigPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   
   // 获取全局初始状态
-  const { initialState } = useModel('@@initialState');
+  const { initialState, refresh } = useModel('@@initialState');
   const config = initialState?.currentUser?.config as FuuConfig;
 
   // 当配置数据加载完成后，设置表单初始值
@@ -47,6 +47,7 @@ const ConfigPage: React.FC = () => {
       const response = await editConfig(values);
       if (response.code === 200) {
         message.success('保存成功');
+        await refresh();
       } else {
         message.error(response.msg || '保存失败');
       }
@@ -89,7 +90,7 @@ const ConfigPage: React.FC = () => {
               name="version"
               rules={[{ required: true, message: '请输入版本号' }]}
             >
-              <Input placeholder="请输入版本号" />
+              <Input disabled />
             </Form.Item>
 
             <Form.Item
@@ -184,7 +185,7 @@ const ConfigPage: React.FC = () => {
               label="信用分下限"
               name="creditLowerLimit"
               rules={[{ required: true, message: '请输入信用分下限' }]}
-              extra="用户最低信用分值"
+              extra="扣分后的最低分值，不限制已接订单的履约"
             >
               <InputNumber
                 min={0}

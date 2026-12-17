@@ -1,69 +1,49 @@
 package com.karrecy.admin.schedule;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.karrecy.common.constant.CacheNames;
-import com.karrecy.common.utils.redis.RedisUtils;
-import com.karrecy.order.service.IOrderAppealService;
-import com.karrecy.order.service.IOrderMainService;
-import com.karrecy.order.service.IOrderPaymentService;
-import com.karrecy.payment.service.ICapitalFlowService;
 import com.karrecy.common.core.domain.entity.StatisticsDaily;
+import com.karrecy.common.utils.BigDecimalUtils;
+import com.karrecy.common.utils.redis.RedisUtils;
 import com.karrecy.system.mapper.StatisticsDailyMapper;
-import com.karrecy.system.service.IUserService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/**
- * 自动统计数据
- */
 @Component
 @RequiredArgsConstructor
 public class StatisticsService {
+    private final StatisticsDailyMapper statistics;
 
-    private final IUserService userService;
-    private final IOrderMainService orderMainService;
-
-    private final StatisticsDailyMapper statisticsDailyMapper;
-
-    @Scheduled(cron = "0 0 1 * * ?") // 每天凌晨1点执行
+    @Scheduled(cron = "0 0 1 * * ?", zone = "Asia/Shanghai")
+    @Transactional(rollbackFor = Exception.class)
     public void generateDailyStatistics() {
-        LocalDate today = LocalDate.now();
-        today = today.minusDays(1);
-        LocalDate lastDay = today.minusDays(2);
-        StatisticsDaily statistics = new StatisticsDaily();
-        statistics.setCreateTime(lastDay);
-
-        // 统计订单数据
-        orderMainService.calculateOrderStatistics(statistics,lastDay,today);
-
-        // 统计金额数据
-        orderMainService.calculateFinancialStatistics(statistics,lastDay,today);
-
-        // 统计访问数据
-        calculateVisitStatistics(statistics,lastDay);
-
-        // 统计用户数据
-        userService.calculateUserStatistics(statistics,lastDay,today);
-
-        // 保存统计结果
-        statisticsDailyMapper.insert(statistics);
+        LocalDate end = LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDate start = end.minusDays(1);
+        StatisticsDaily row = statistics.summarize(start, end);
+        StatisticsDaily profit = statistics.profit(start, end);
+        row.setCreateTime(start);
+        row.setPlatformProfit(profit.getPlatformProfit());
+        row.setRunnerProfit(profit.getRunnerProfit());
+        row.setAgentProfit(profit.getAgentProfit());
+        row.setCompletionRate(rate(row.getCompletedOrders(), row.getTotalOrders()));
+        row.setDeliveryRate(rate(row.getDeliveryOrders(), row.getTotalOrders()));
+        row.setPurchaseRate(rate(row.getPurchaseOrders(), row.getTotalOrders()));
+        row.setUniversalRate(rate(row.getUniversalOrders(), row.getTotalOrders()));
+        String day = start.toString();
+        row.setActiveRunners((int) RedisUtils.getAUCount(day, CacheNames.DAILY_AU_RUNNER));
+        row.setActiveUsers((int) RedisUtils.getAUCount(day, CacheNames.DAILY_AU_USER));
+        row.setUniqueVisitors((int) RedisUtils.getUVCount(day));
+        row.setTotalVisits((int) RedisUtils.getAtomicValue(CacheNames.DAILY_TOTAL_VISITS + day));
+        statistics.delete(new LambdaQueryWrapper<StatisticsDaily>().eq(StatisticsDaily::getCreateTime, start));
+        statistics.insert(row);
     }
 
-    private void calculateVisitStatistics(StatisticsDaily statistics, LocalDate lastDay) {
-        long auCountRunner = RedisUtils.getAUCount(lastDay.toString(),CacheNames.DAILY_AU_RUNNER);
-        long auCountUser = RedisUtils.getAUCount(lastDay.toString(),CacheNames.DAILY_AU_USER);
-
-        long uvCount = RedisUtils.getUVCount(lastDay.toString());
-        long totalVisits = RedisUtils.getAtomicValue(CacheNames.DAILY_TOTAL_VISITS);
-
-        statistics.setActiveRunners((int) auCountRunner);
-        statistics.setActiveUsers((int) auCountUser);
-        statistics.setTotalVisits((int) totalVisits);
-        statistics.setUniqueVisitors((int) uvCount);
+    private BigDecimal rate(int count, int total) {
+        return total == 0 ? BigDecimal.ZERO : BigDecimalUtils.divide(BigDecimal.valueOf(count), BigDecimal.valueOf(total));
     }
-
 }

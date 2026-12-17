@@ -43,48 +43,7 @@
 	<nut-action-sheet v-model:visible="visible1" title="申请记录">
 		  <div class="custom-content">
 			  <scroll-view style="width: 100%;height: 100%;" scroll-y="true">
-				  <nut-collapse
-				  	v-for="(item, index) in appealList"
-				  	:key="index" 
-				  	:accordion="true"
-					 :v-model="index">
-				  	<nut-collapse-item v-if="item.orderAppeal.appealStatus == 1" title="已通过" :name="index" :value="item.orderAppeal.appealTime">	
-				  		<nut-cell title="申诉理由" :desc="item.orderAppeal.appealReason"></nut-cell>
-				  		<nut-cell title="真实姓名" >
-							<view class="container_image">
-							   <view class="image-box" v-for="(item1, index1) in item.imageUrls" :key="index">
-								  <image @click="previewAppealedImage(index,index1)" :src="item1" mode="aspectFit"  class="image-item" ></image>
-							   </view>
-							 </view>
-						</nut-cell>
-				  		<nut-cell title="更新时间" :desc="item.orderAppeal.updateTime"></nut-cell>
-						<span style="color: red;">备注：{{item.orderAppeal.remarks == '' ? '暂无':item.orderAppeal.remarks}}</span>	
-				  	</nut-collapse-item>
-				  	<nut-collapse-item v-if="item.orderAppeal.appealStatus == 0" title="已驳回" :name="index" :value="item.orderAppeal.appealTime">
-				  		<nut-cell title="申诉理由" :desc="item.orderAppeal.appealReason"></nut-cell>
-				  		<nut-cell title="真实姓名">
-				  			<view class="container_image">
-				  			   <view class="image-box" v-for="(item1, index1) in item.imageUrls" :key="index">
-				  				  <image @click="previewAppealedImage(index,index1)" :src="item1" mode="aspectFit"  class="image-item" ></image>
-				  			   </view>
-				  			 </view>
-				  		</nut-cell>
-				  		<nut-cell title="更新时间" :desc="item.orderAppeal.updateTime"></nut-cell>
-				  		<span style="color: red;">备注：{{item.orderAppeal.remarks == '' ? '暂无':item.orderAppeal.remarks}}</span>	
-				  	</nut-collapse-item>
-				  	<nut-collapse-item v-if="item.orderAppeal.appealStatus == 2" title="审核中" :name="index" :value="item.orderAppeal.appealTime">
-				  		<nut-cell title="申诉理由" :desc="item.orderAppeal.appealReason"></nut-cell>
-				  		<nut-cell title="真实姓名">
-				  			<view class="container_image">
-				  			   <view class="image-box" v-for="(item1, index1) in item.imageUrls" :key="index">
-				  				  <image @click="previewAppealedImage(index,index1)" :src="item1" mode="aspectFit"  class="image-item" ></image>
-				  			   </view>
-				  			 </view>
-				  		</nut-cell>
-				  		<nut-cell title="更新时间" :desc="item.orderAppeal.updateTime"></nut-cell>
-				  		<span style="color: red;">备注：{{item.orderAppeal.remarks == '' ? '暂无':item.orderAppeal.remarks}}</span>	
-				  	</nut-collapse-item>
-				  </nut-collapse>
+				  <appeal-history :records="appealList" />
 			  </scroll-view>
 				
 		  </div>
@@ -93,12 +52,14 @@
 </template>
 
 <script>
+    import AppealHistory from '@/components/AppealHistory.vue'
 	import { toRaw } from "vue";
 	import { runnerSubmit } from "@/request/apis/runner.js"
 	import { postAppealOrder,getAppealOrder } from "@/request/apis/order.js"
 	import {upload_url} from '@/request/request.js'
 	import { useNotify } from 'nutui-uniapp/composables';
 	export default {
+        components: { AppealHistory },
 		setup() {
 		   const notify = useNotify();
 		   const showPrimary = (message) => {notify.primary(message);};
@@ -151,13 +112,6 @@
 			console.log('onHide');
 		},
 		methods: {
-			previewAppealedImage(index,index1) {
-				let images = this.appealList[index].imageUrls
-				uni.previewImage({
-					current: index1,
-					urls: images
-				});
-			},
 			showActionProcess() {
 				this.btnListLoading = true
 				getAppealOrder(this.form.orderId).then(res => {
@@ -172,9 +126,13 @@
 				})
 			},
 			submit() {
+                if (!this.form.appealReason.trim() || !this.form.ossAppealList.length) {
+                    this.showDanger('请填写申诉理由并上传凭证')
+                    return
+                }
 				this.btnSubmitLoading = true
-				postAppealOrder(this.form).then(res => {
-					console.log(res);
+				postAppealOrder(this.form).then(() => {
+					this.getOpenerEventChannel()?.emit('submitted')
 					this.showSuccess("提交成功，请耐心等待")
 					setTimeout(() => {
 						uni.navigateBack()

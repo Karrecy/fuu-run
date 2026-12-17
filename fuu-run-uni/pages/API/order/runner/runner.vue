@@ -22,9 +22,12 @@
 		<div v-if="order.orderMain.status == 1" class="box">
 			<div class="tagMy">
 				<div>
-					<span>该订单将在 </span>
-					<nut-countdown @on-end="countdownHandleEnd()"  format="mm:ss" :end-time="countdownEnd" :start-time="countdownStart" ></nut-countdown>
-					<span> 后自动取消下架，请注意时间</span>
+					<template v-if="countdownEnd > countdownStart">
+						<span>该订单将在 </span>
+						<nut-countdown @on-end="countdownHandleEnd" format="mm:ss" :end-time="countdownEnd" :start-time="countdownStart" ></nut-countdown>
+						<span> 后自动取消下架，请注意时间</span>
+					</template>
+					<span v-else>订单状态更新中，请稍后刷新</span>
 				</div>
 				<div></div>
 			</div>
@@ -203,7 +206,8 @@
 						<nut-icon name="/static/icons/复制.png"></nut-icon>
 					</template>
 				</nut-cell>
-				  <nut-cell title="下单时间" :desc="order.orderMain.createTime"></nut-cell>
+				  <nut-cell v-if="order.hasAppeal && order.orderMain.status != 11" title="申诉记录" is-link @click="showActionProcess" />
+                <nut-cell title="下单时间" :desc="order.orderMain.createTime"></nut-cell>
 		    </nut-collapse-item>
 		  </nut-collapse>
 	</div>
@@ -339,48 +343,7 @@
 		<nut-action-sheet v-model:visible="visible1" title="申请记录">
 			  <div class="custom-content">
 				  <scroll-view style="width: 100%;height: 100%;" scroll-y="true">
-					  <nut-collapse
-					  	v-for="(item, index) in appealList"
-					  	:key="index" 
-					  	:accordion="true"
-						 :v-model="index">
-					  	<nut-collapse-item v-if="item.orderAppeal.appealStatus == 1" title="已通过" :name="index" :value="item.orderAppeal.appealTime">	
-					  		<nut-cell title="申诉理由" :desc="item.orderAppeal.appealReason"></nut-cell>
-					  		<nut-cell title="真实姓名" >
-								<view class="container_image">
-								   <view class="image-box" v-for="(item1, index1) in item.imageUrls" :key="index">
-									  <image @click="previewAppealedImage(index,index1)" :src="item1" mode="aspectFit"  class="image-item" ></image>
-								   </view>
-								 </view>
-							</nut-cell>
-					  		<nut-cell title="更新时间" :desc="item.orderAppeal.updateTime"></nut-cell>
-							<span style="color: red;">备注：{{item.orderAppeal.remarks == '' ? '暂无':item.orderAppeal.remarks}}</span>	
-					  	</nut-collapse-item>
-					  	<nut-collapse-item v-if="item.orderAppeal.appealStatus == 0" title="已驳回" :name="index" :value="item.orderAppeal.appealTime">
-					  		<nut-cell title="申诉理由" :desc="item.orderAppeal.appealReason"></nut-cell>
-					  		<nut-cell title="真实姓名">
-					  			<view class="container_image">
-					  			   <view class="image-box" v-for="(item1, index1) in item.imageUrls" :key="index">
-					  				  <image @click="previewAppealedImage(index,index1)" :src="item1" mode="aspectFit"  class="image-item" ></image>
-					  			   </view>
-					  			 </view>
-					  		</nut-cell>
-					  		<nut-cell title="更新时间" :desc="item.orderAppeal.updateTime"></nut-cell>
-					  		<span style="color: red;">备注：{{item.orderAppeal.remarks == '' ? '暂无':item.orderAppeal.remarks}}</span>	
-					  	</nut-collapse-item>
-					  	<nut-collapse-item v-if="item.orderAppeal.appealStatus == 2" title="审核中" :name="index" :value="item.orderAppeal.appealTime">
-					  		<nut-cell title="申诉理由" :desc="item.orderAppeal.appealReason"></nut-cell>
-					  		<nut-cell title="真实姓名">
-					  			<view class="container_image">
-					  			   <view class="image-box" v-for="(item1, index1) in item.imageUrls" :key="index">
-					  				  <image @click="previewAppealedImage(index,index1)" :src="item1" mode="aspectFit"  class="image-item" ></image>
-					  			   </view>
-					  			 </view>
-					  		</nut-cell>
-					  		<nut-cell title="更新时间" :desc="item.orderAppeal.updateTime"></nut-cell>
-					  		<span style="color: red;">备注：{{item.orderAppeal.remarks == '' ? '暂无':item.orderAppeal.remarks}}</span>	
-					  	</nut-collapse-item>
-					  </nut-collapse>
+					  <appeal-history :records="appealList" />
 				  </scroll-view>
 			  </div>
 		</nut-action-sheet>
@@ -388,6 +351,10 @@
 </template>
 
 <script>
+    import AppealHistory from '@/components/AppealHistory.vue'
+    import { whenReady } from '@/request/apis/login.js'
+import { subscribe } from '@/utils/subscribe.js'
+import { orderStatus, deadlineOf } from '@/utils/orders.js'
 	import dayjs from 'dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime'; // 引入 relativeTime 插件
 	import 'dayjs/locale/zh-cn';  // 导入中文语言包
@@ -399,6 +366,7 @@
 	import { useNotify } from 'nutui-uniapp/composables';
 	import {upload_url} from '@/request/request.js'
 	export default {
+        components: { AppealHistory },
 		setup() {
 		   const notify = useNotify();
 		   const showPrimary = (message) => {notify.primary(message);};
@@ -469,26 +437,15 @@
 			}
 		},
 		onLoad(options) {
-			
-			this.skeletonLoading = true
-			console.log("runner onLoad");
-			const checkOperationStatus = setInterval(() => {
-			  if (this.$store.state.appLaunch) {
-				 console.log(options);
-				 this.initData()
-				 this.getDetail(options.orderId)
-				clearInterval(checkOperationStatus);
-				console.log('首页的js文件中的代码执行');
-			  }
-			}, 100); // 每100毫秒检查一次状态变化
+			this.orderId = options.orderId || options.id
+			this.stopReady = whenReady(this.$store, () => {
+				this.initData()
+				this.getDetail(this.orderId)
+			})
 		},
-		onReachBottom() {
-			
-		},
+		onUnload() { this.stopReady?.() },
 		onPullDownRefresh() {
-			console.log(11);
-			this.getDetail(this.order.orderMain.id)
-			//uni.stopPullDownRefresh()
+			this.getDetail(this.orderId)
 		},
 		methods: {
 			toAgreement() {
@@ -529,32 +486,9 @@
 					this.visibleCancelDialog = true
 				})
 			},
-			toChat() {
-				const SUBSCRIBE_ID = 'nFzHoJjaKP8W6jdiFZkXsX6Z2A1u6O1F7wGrNAUpBlY' // 模板ID
-				let that = this;
-				if (wx.requestSubscribeMessage) {
-				      wx.requestSubscribeMessage({
-				        tmplIds: [SUBSCRIBE_ID],
-				        success(res) {
-				          console.log(res);
-				        },
-				        fail(res) {
-				          console.log(res);
-				        },
-						complete() {
-							uni.navigateTo({
-								url:"/pages/API/chat/chat?orderId="+that.order.orderMain.id
-							})
-						}
-				      });
-				    } else {
-				      wx.showModal({
-				        title: '提示',
-				        content: '请更新您微信版本，来获取订阅消息功能',
-				        showCancel: false
-				      })
-				    }
-				
+			async toChat() {
+				await subscribe(this.$store.state.config?.templates?.chat)
+				uni.navigateTo({ url: '/pages/API/chat/chat?orderId=' + this.order.orderMain.id })
 			},
 			viewFile(item) {
 				console.log(item);
@@ -596,13 +530,6 @@
 				uni.previewImage({
 					current: index,
 					urls: imageList
-				});
-			},
-			previewAppealedImage(index,index1) {
-				let images = this.appealList[index].imageUrls
-				uni.previewImage({
-					current: index1,
-					urls: images
 				});
 			},
 			showActionProcess() {
@@ -767,20 +694,16 @@
 				this.currSchool = this.$store.state.currSchool;
 				
 			},
-			getDetail(id) {
+			countdownHandleEnd() {
+                if (this.order.orderMain.id) this.getDetail(this.order.orderMain.id)
+            },
+            getDetail(id) {
 				let that = this
 				getDetailOrderUser(id).then(res => {
 					console.log(res);
 					let data = res.data
 					let status = data.orderMain.status
-					if(status == 0) data.orderMain.statusText = '待支付';
-					if(status == 1) data.orderMain.statusText = '待接单';
-					if(status == 2) data.orderMain.statusText = '待配送';
-					if(status == 3) data.orderMain.statusText = '配送中';
-					if(status == 4) data.orderMain.statusText = '已送达';
-					if(status == 5) data.orderMain.statusText = '已取消';
-					if(status == 10) data.orderMain.statusText = '已完成';
-					if(status == 11) data.orderMain.statusText = '已关闭';
+					data.orderMain.statusText = orderStatus[status]
 					let serviceType = data.orderMain.serviceType
 					if(serviceType == 0) data.orderMain.serviceTypeText = '帮取送'
 					if(serviceType == 1) data.orderMain.serviceTypeText = '帮买'
@@ -793,19 +716,9 @@
 						attachFiles[i].icon = that.getFileIcon(attachFiles[i].fileType)
 					}
 					data.attachFiles = attachFiles
-					if(data.orderMain.status == 1) {
-						const createTimestamp = dayjs(data.orderMain.createTime, "YYYY-MM-DD HH:mm:ss").valueOf();
-						const nowstamp = dayjs(Date.now(), "YYYY-MM-DD HH:mm:ss").valueOf();
-						const stamp =data.orderMain.autoCancelTtl*1000 + 2000 - (nowstamp - createTimestamp)
-						this.countdownEnd = Date.now() + stamp 
-					}
-					if(data.orderMain.status == 10) {
-						const createTimestamp = dayjs(data.orderMain.createTime, "YYYY-MM-DD HH:mm:ss").valueOf();
-						const nowstamp = dayjs(Date.now(), "YYYY-MM-DD HH:mm:ss").valueOf();
-						const stamp =this.config.autoCompleteTtl*60*1000*60 + 2000 - (nowstamp - createTimestamp)
-						this.countdownEnd = Date.now() + stamp 
-					}
-					if(data.completionImages.length != 0) {
+					this.countdownStart = Date.now()
+					this.countdownEnd = deadlineOf(data, this.config)
+                    if(data.completionImages.length != 0) {
 						let tmpList = this.convertCompletionImages(data.completionImages)
 						this.defaultCompletionImageList = tmpList
 					}
@@ -818,8 +731,20 @@
 					
 					this.buildTimeLine()
 				}).catch(err => {
-					this.showDanger(err)
-				
+					uni.stopPullDownRefresh()
+					if (!this.skeletonLoading) {
+						uni.showToast({ title: String(err), icon: 'none' })
+						return
+					}
+					uni.showModal({
+						title: '暂时无法查看订单', content: String(err),
+						confirmText: '重试', cancelText: '返回',
+						success: ({ confirm }) => {
+							if (confirm) this.getDetail(id)
+							else if (getCurrentPages().length > 1) uni.navigateBack()
+							else uni.switchTab({ url: '/pages/tabBar/index/index' })
+						}
+					})
 				}).finally(() => {
 					this.ossList = []
 					this.defaultSuppleImageList = []

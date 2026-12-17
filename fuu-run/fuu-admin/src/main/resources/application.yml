@@ -3,7 +3,7 @@ fuu:
   # 名称
   name: Fuu-Run
   # 版本
-  version: 1.0.1
+  version: 1.1.0
   # 版权年份
   copyrightYear: 2030
   # 超时未支付取消时长 (分钟)
@@ -22,7 +22,7 @@ fuu:
   max-address: 20
 email:
   host: #邮箱服务器
-  port: #端口
+  port: 465
   user: #你的邮箱地址
   pass: #密钥
 
@@ -96,9 +96,9 @@ spring:
     driverClassName: com.mysql.cj.jdbc.Driver
     # jdbc 所有参数配置参考 https://lionli.blog.csdn.net/article/details/122018562
     # rewriteBatchedStatements=true 批处理优化 大幅提升批量插入更新删除性能(对数据库有性能损耗 使用批量操作应考虑性能问题)
-    url: jdbc:mysql://localhost:3306/fuudb?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&autoReconnect=true&rewriteBatchedStatements=true
-    username: root
-    password: 你的密码
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:3306/fuudb?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&autoReconnect=true&rewriteBatchedStatements=true
+    username: ${MYSQL_USER:fuu}
+    password: ${MYSQL_PASSWORD:}
 
 # MyBatisPlus配置
 # https://baomidou.com/config/
@@ -124,7 +124,7 @@ mybatis-plus:
     # 更详细的日志输出 会有性能损耗 org.apache.ibatis.logging.stdout.StdOutImpl
     # 关闭日志记录 (可单纯使用 p6spy 分析) org.apache.ibatis.logging.nologging.NoLoggingImpl
     # 默认日志输出 org.apache.ibatis.logging.slf4j.Slf4jImpl  org.apache.ibatis.logging.nologging.NoLoggingImpl
-    logImpl: org.apache.ibatis.logging.stdout.StdOutImpl
+    logImpl: org.apache.ibatis.logging.slf4j.Slf4jImpl
   global-config:
     # 是否打印 Logo banner
     banner: true
@@ -235,28 +235,25 @@ sa-token:
   # token前缀
   token-prefix: "Bearer"
   # jwt秘钥
-  jwt-secret-key: #你的jwt秘钥
+  jwt-secret-key: ${FUU_JWT_SECRET:}
   auto-renew: true
 
 wx:
+  templates:
+    order: ${WX_ORDER_TEMPLATE:}
+    chat: ${WX_CHAT_TEMPLATE:}
   miniapp:
     configs:
-      - appid: #你的appid
-        secret: #你的secret
-        token: #你的token
-        aesKey: #你的aesKey
-        msgDataFormat: #你的msgDataFormat
-
-  pay: #微信服务商支付
-      appId: #你的appid
-      mchId: #你的mchId
-      returnUrl: http://你的域名/notify/payNotify
-      refundUrl: http://你的域名/notify/refundNotify
-#      returnUrl: https://你的域名/dev/notify/payNotify
-#      refundUrl: https://你的域名/dev/notify/refundNotify
-      apiV3Key: #你的apiV3Key
-      privateKeyPath: classpath:cert/apiclient_key.pem
-      privateCertPath: classpath:cert/apiclient_cert.pem
-
-
-
+      - appid: ${WX_APP_ID:local-demo}
+        secret: ${WX_APP_SECRET:}
+        token: ${WX_TOKEN:}
+        aesKey: ${WX_AES_KEY:}
+        msgDataFormat: JSON
+  pay:
+    appId: ${WX_APP_ID:local-demo}
+    mchId: ${WX_MCH_ID:}
+    returnUrl: ${WX_NOTIFY_BASE:}/notify/payNotify
+    refundUrl: ${WX_NOTIFY_BASE:}/notify/refundNotify
+    apiV3Key: ${WX_API_V3_KEY:}
+    privateKeyPath: ${WX_KEY_PATH:classpath:cert/apiclient_key.pem}
+    privateCertPath: ${WX_CERT_PATH:classpath:cert/apiclient_cert.pem}

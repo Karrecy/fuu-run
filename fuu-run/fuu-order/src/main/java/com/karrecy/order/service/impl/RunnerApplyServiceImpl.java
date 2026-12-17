@@ -47,6 +47,7 @@ public class RunnerApplyServiceImpl extends ServiceImpl<RunnerApplyMapper, Runne
     private final UserPcMapper userPcMapper;
 
     private final EmailService emailService;
+    private final OrderEffects effects;
     /**
      * 跑腿申请分页查询
      * @param runnerApply
@@ -85,6 +86,7 @@ public class RunnerApplyServiceImpl extends ServiceImpl<RunnerApplyMapper, Runne
      * @param runnerApply
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void apply(RunnerApply runnerApply) {
         Long uid = LoginHelper.getUserId();
         //判断校区状态
@@ -119,13 +121,13 @@ public class RunnerApplyServiceImpl extends ServiceImpl<RunnerApplyMapper, Runne
         //通知校区代理
         Long belongUid = schoolDB.getBelongUid();
         UserPc agent = userPcMapper.selectOne(new LambdaQueryWrapper<UserPc>().eq(UserPc::getUid, belongUid));
-        if (agent.getEmailEnable().equals(Status.OK.getCode())) {
+        if (agent != null && Status.OK.getCode().equals(agent.getEmailEnable())) {
             //发送邮件
-            emailService.sendHtml(
+            effects.afterCommit(runnerApply.getId(), () -> emailService.sendHtml(
                     agent.getEmail(),
                     "跑腿申请通知",
                     "您所管理校区有新的跑腿申请，请前往查看"
-            );
+            ));
         }
     }
 
@@ -139,7 +141,10 @@ public class RunnerApplyServiceImpl extends ServiceImpl<RunnerApplyMapper, Runne
         RunnerApply runnerApplyDB = runnerApplyMapper.selectById(runnerApply.getId());
         Long uid = LoginHelper.getUserId();
 
-        if (ObjectUtil.equals(runnerApplyDB.getStatus(), Status.DISABLE.getCode()) && StringUtils.isBlank(runnerApply.getRemarks())) {
+        if (runnerApplyDB == null || !Status.PENDING.getCode().equals(runnerApplyDB.getStatus())) {
+            throw new OrderException("申请不存在或已处理");
+        }
+        if (ObjectUtil.equals(runnerApply.getStatus(), Status.DISABLE.getCode()) && StringUtils.isBlank(runnerApply.getRemarks())) {
             throw new OrderException("备注不可为空");
         }
         if (ObjectUtil.equals(runnerApply.getStatus(),Status.OK.getCode())) {

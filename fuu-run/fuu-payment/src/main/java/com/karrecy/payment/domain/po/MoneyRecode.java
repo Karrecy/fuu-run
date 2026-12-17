@@ -33,6 +33,7 @@ public class MoneyRecode implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @TableId(value = "id", type = IdType.AUTO)
+    @NotNull(message = "请选择提现申请", groups = EditGroup.class)
     private Long id;
 
     /**
@@ -103,9 +104,7 @@ public class MoneyRecode implements Serializable {
      * 审核反馈
      */
     @TableField("feedback")
-    @NotBlank(message = "状态不能为空",groups = EditGroup.class)
     private String feedback;
-
 
     /**
      * 搜索值

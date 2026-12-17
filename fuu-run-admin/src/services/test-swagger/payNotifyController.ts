@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 支付成功回调 支付成功回调 POST /notify/payNotify */
 export async function paySuccessNotify(body: string, options?: { [key: string]: any }) {

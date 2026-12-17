@@ -41,7 +41,7 @@ const Welcome: React.FC = () => {
             欢迎使用校园跑腿管理系统
           </Title>
           
-          {currentUser?.name && (
+          {currentUser?.user?.userPc?.name && (
             <Title 
               level={3} 
               style={{ 
@@ -50,7 +50,7 @@ const Welcome: React.FC = () => {
                 color: token.colorTextSecondary 
               }}
             >
-              {`您好，${currentUser.name}`}
+              {`您好，${currentUser.user.userPc.name}`}
             </Title>
           )}
 

@@ -1,5 +1,6 @@
+import { appealStatus, canCancelOrder } from '@/utils/orderState';
 import { PageContainer } from '@ant-design/pro-layout';
-import { useParams } from 'umi';
+import { useAccess, useParams } from '@umijs/max';
 import { useEffect, useState } from 'react';
 import { Card, Descriptions, Tag, Divider, message, Avatar, Image, Space, Button, Dropdown, Steps, Modal, Collapse, Form, Input } from 'antd';
 import { detail, cancel } from '@/services/test-swagger/orderController';
@@ -9,7 +10,7 @@ import ChatDrawer from '@/components/ChatDrawer';
 import { useModel } from '@umijs/max';
 
 const OrderDetail: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const [orderDetail, setOrderDetail] = useState<API.OrderDetailVO>();
   const [loading, setLoading] = useState<boolean>(true);
   const [appealModalVisible, setAppealModalVisible] = useState(false);
@@ -21,6 +22,7 @@ const OrderDetail: React.FC = () => {
   // 获取当前用户信息
   const { initialState } = useModel('@@initialState');
   const currentUser = initialState?.currentUser;
+  const access = useAccess();
   const isSuperAdmin = currentUser?.user?.userType === 0; // 超级管理员类型为0
 
   const fetchOrderDetail = async () => {
@@ -141,22 +143,6 @@ const OrderDetail: React.FC = () => {
       });
     }
 
-    // 如果是申诉状态，添加申诉步骤
-    if (orderDetail.orderMain?.status === 11 && orderDetail.orderMain?.updateTime) {
-      steps.push({
-        title: '已申诉',
-        description: (
-          <div>
-            <div>订单已申诉</div>
-            <Button type="link" onClick={handleViewAppeal} style={{ padding: 0 }}>
-              查看申诉详情
-            </Button>
-          </div>
-        ),
-        time: orderDetail.orderMain.updateTime, // 使用更新时间作为申诉时间
-      });
-    }
-
     // 按时间排序
     return steps.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
   };
@@ -170,7 +156,7 @@ const OrderDetail: React.FC = () => {
   const getStepStatus = (orderDetail: API.OrderDetailVO): "wait" | "process" | "finish" | "error" => {
     const status = orderDetail.orderMain?.status;
     if (status === 11) return 'error';  // 申诉状态显示为 error
-    if (status === 30) return 'error';  // 取消状态显示为 error
+    if (status === 5) return 'error';  // 取消状态显示为 error
     if (status === 10) return 'finish'; // 完成状态显示为 finish
     return 'process';                   // 其他状态显示为 process
   };
@@ -213,11 +199,7 @@ const OrderDetail: React.FC = () => {
         {appeal.orderAppeal?.appealTime}
       </Descriptions.Item>
       <Descriptions.Item label="申诉状态">
-        <Tag color={appeal.orderAppeal?.appealStatus === 0 ? 'warning' : 
-                    appeal.orderAppeal?.appealStatus === 1 ? 'success' : 'error'}>
-          {appeal.orderAppeal?.appealStatus === 0 ? '待处理' : 
-           appeal.orderAppeal?.appealStatus === 1 ? '已通过' : '已驳回'}
-        </Tag>
+        <Tag color={appealStatus(appeal.orderAppeal?.appealStatus).color}>{appealStatus(appeal.orderAppeal?.appealStatus).text}</Tag>
       </Descriptions.Item>
       {appeal.orderAppeal?.remarks && (
         <Descriptions.Item label="备注">
@@ -233,7 +215,12 @@ const OrderDetail: React.FC = () => {
           {getUserTypeTag(appeal.orderAppeal?.updateType)}
         </Space>
       </Descriptions.Item>
-      {appeal.imageUrls?.length > 0 && (
+      {!!appeal.legacyImageUrls?.length && (
+        <Descriptions.Item label="历史材料（未分批次）">
+          {appeal.legacyImageUrls.map(url => <Image key={url} src={url} width={100} />)}
+        </Descriptions.Item>
+      )}
+      {!!appeal.imageUrls?.length && (
         <Descriptions.Item label="申诉图片">
           {appeal.imageUrls.map((image, index) => (
             <Image
@@ -286,7 +273,7 @@ const OrderDetail: React.FC = () => {
     try {
       const hide = message.loading('正在取消订单...');
       const response = await cancel({
-        orderId: id as string, // 直接使用字符串类型的 id
+        orderId: id,
         cancelReason: values.cancelReason,
       });
       hide();
@@ -304,11 +291,6 @@ const OrderDetail: React.FC = () => {
     }
   };
 
-  // 判断订单是否可以取消
-  const canCancelOrder = (status?: number) => {
-    return status !== 5 && status !== 11; // 已取消或已申诉状态不能取消
-  };
-
   // 添加支付状态显示函数
   const getPaymentStatusTag = (status?: number) => {
     const statusMap = {
@@ -316,6 +298,7 @@ const OrderDetail: React.FC = () => {
       1: { text: '已支付', color: 'success' },
       2: { text: '退款中', color: 'processing' },
       3: { text: '已退款', color: 'default' },
+      4: { text: '退款异常', color: 'error' },
     };
     const status_info = statusMap[status as keyof typeof statusMap] || { text: '未知状态', color: 'default' };
     return <Tag color={status_info.color}>{status_info.text}</Tag>;
@@ -331,6 +314,9 @@ const OrderDetail: React.FC = () => {
           <Space>
             <Button.Group>    
               <Button onClick={() => setChatVisible(true)}>进入聊天</Button>
+              {orderDetail?.hasAppeal && access.hasPerms('order:appeal:get') && (
+                <Button onClick={handleViewAppeal}>申诉记录</Button>
+              )}
               {isSuperAdmin && (
                 <>
                   <Button 
@@ -416,6 +402,9 @@ const OrderDetail: React.FC = () => {
                 <Descriptions.Item label="支付时间" span={3}>
                   {orderDetail.orderPayment.paymentTime}
                 </Descriptions.Item>
+              )}
+              {orderDetail.orderPayment?.refundAmount != null && (
+                <Descriptions.Item label="退款金额">￥{orderDetail.orderPayment.refundAmount}</Descriptions.Item>
               )}
               {orderDetail.orderPayment?.refundTime && (
                 <Descriptions.Item label="退款时间" span={3}>
@@ -517,10 +506,10 @@ const OrderDetail: React.FC = () => {
             </Descriptions>
           </Card>
 
-          {(orderDetail.attachImages?.length > 0 || orderDetail.attachFiles?.length > 0 || orderDetail.completionImages?.length > 0) && (
+          {(!!orderDetail.attachImages?.length || !!orderDetail.attachFiles?.length || !!orderDetail.completionImages?.length) && (
             <Card bordered={false} style={{ marginTop: 24 }}>
               <Descriptions title="相关附件" bordered>
-                {orderDetail.attachImages?.length > 0 && (
+                {!!orderDetail.attachImages?.length && (
                   <Descriptions.Item label="订单图片" span={3}>
                     {orderDetail.attachImages.map((image, index) => (
                       <Image
@@ -532,7 +521,7 @@ const OrderDetail: React.FC = () => {
                     ))}
                   </Descriptions.Item>
                 )}
-                {orderDetail.attachFiles?.length > 0 && (
+                {!!orderDetail.attachFiles?.length && (
                   <Descriptions.Item label="订单文件" span={3}>
                     {orderDetail.attachFiles.map((file, index) => (
                       <Button
@@ -547,7 +536,7 @@ const OrderDetail: React.FC = () => {
                     ))}
                   </Descriptions.Item>
                 )}
-                {orderDetail.completionImages?.length > 0 && (
+                {!!orderDetail.completionImages?.length && (
                   <Descriptions.Item label="完成凭证" span={3}>
                     {orderDetail.completionImages.map((image, index) => (
                       <Image
@@ -584,11 +573,7 @@ const OrderDetail: React.FC = () => {
                 header={
                   <Space>
                     <span>申诉记录 #{index + 1}</span>
-                    <Tag color={appeal.orderAppeal?.appealStatus === 0 ? 'warning' : 
-                              appeal.orderAppeal?.appealStatus === 1 ? 'success' : 'error'}>
-                      {appeal.orderAppeal?.appealStatus === 0 ? '待处理' : 
-                       appeal.orderAppeal?.appealStatus === 1 ? '已通过' : '已驳回'}
-                    </Tag>
+                    <Tag color={appealStatus(appeal.orderAppeal?.appealStatus).color}>{appealStatus(appeal.orderAppeal?.appealStatus).text}</Tag>
                     <span style={{ color: '#999' }}>{appeal.orderAppeal?.appealTime}</span>
                   </Space>
                 }
@@ -620,7 +605,7 @@ const OrderDetail: React.FC = () => {
             label="取消原因"
             rules={[
               { required: true, message: '请输入取消原因' },
-              { max: 200, message: '取消原因不能超过200个字符' }
+              { max: 100, message: '取消原因不能超过100个字符' }
             ]}
           >
             <Input.TextArea

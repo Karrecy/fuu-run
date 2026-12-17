@@ -14,7 +14,6 @@ import com.karrecy.order.domain.po.School;
 import com.karrecy.order.domain.po.Tags;
 import com.karrecy.order.service.ISchoolService;
 import com.karrecy.order.service.ITagsService;
-import com.karrecy.system.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
@@ -24,7 +23,6 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-
 
 @RestController
 @RequiredArgsConstructor
@@ -122,13 +120,12 @@ public class TagController extends BaseController {
      *
      * @param tagIds tagsID
      */
-    @DeleteMapping("/{schoolRegionIds}")
+    @DeleteMapping("/{tagIds}")
     @SaCheckPermission("order:tag:delete")
-    public R<Void> remove(@PathVariable Long[] tagIds) {
+    public R<Void> remove(@PathVariable("tagIds") Long[] tagIds) {
         List<Long> ids = Arrays.asList(tagIds);
         return toAjax(tagsService.removeBatchByIds(ids));
     }
-
 
     private School getAgentSchool() {
         School one = schoolService.getOne(new LambdaQueryWrapper<School>().eq(School::getBelongUid, LoginHelper.getUserId()));

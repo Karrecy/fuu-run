@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 修改全局配置 修改全局配置 POST /system/system/config/edit */
 export async function edit7(body: API.FuuConfig, options?: { [key: string]: any }) {

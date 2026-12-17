@@ -1,10 +1,10 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 获取用户信息 获取用户信息 GET /getInfo */
 export async function currentUser(options?: { [key: string]: any }) {
-  return request<API.RMapStringObject>('/dev/getInfo', {
+  return request<{ code: number; msg?: string; data?: API.CurrentUser }>('/dev/getInfo', {
     method: 'GET',
     ...(options || {}),
   });

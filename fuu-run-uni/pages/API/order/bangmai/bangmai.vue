@@ -221,13 +221,12 @@
 
 </script>
 <script>
+    import { submitOrder, quotedPrice } from '@/utils/submitOrder.js'
 	import {upload_url} from '@/request/request.js'
 	import {
 		toRaw
 	} from "vue";
-	import {
-		postSubmitOrder
-	} from "@/request/apis/order.js"
+
 	import {
 		listSchool
 	} from "@/request/apis/school.js"
@@ -388,77 +387,12 @@
 		},
 		methods: {
 			submitOrder() {
-				let that = this
-				let form = this.submitForm
-				let ossIds = []
-				let ossList = this.ossList
-				for (var i = 0; i < ossList.length; i++) {
-					ossIds.push(ossList[i].ossId)
-				}
-				form.attachImages = ossList
-				that.btnSubmitLoading = true
-				const SUBSCRIBE_ID = 'uQ8cRcy8jM8Rb09EUDZopOZgCLQcrxlFlGNzVez8_-w' // 模板ID
-				if (wx.requestSubscribeMessage) {
-				  wx.requestSubscribeMessage({
-				    tmplIds: [SUBSCRIBE_ID],
-				    complete() {
-				    	postSubmitOrder(form).then(res => {
-				    		console.log(res);
-				    		uni.requestPayment({
-				    			timeStamp: res.data.timeStamp, // 时间戳
-				    			nonceStr: res.data.nonceStr, // 随机字符串
-				    			package: res.data.packageValue,
-				    			signType: res.data.signType, // 签名算法
-				    			paySign: res.data.paySign, // 签名
-				    			success: function (response) {
-				    				console.log('支付成功',response);
-				    				that.showSuccess("支付成功")
-				    				setTimeout(() => {
-				    					// 业务逻辑。。。
-				    					uni.redirectTo({
-				    						url:"/pages/API/order/detail/detail?id="+res.data.orderId
-				    					})
-				    				},1500)
-				    			},
-				    			fail: function (err) {
-				    				console.log('支付失败',err);
-				    				that.showDanger("支付失败")
-				    				setTimeout(() => {
-				    					// 业务逻辑。。。
-				    					uni.redirectTo({
-				    						url:"/pages/API/order/detail/detail?id="+res.data.orderId
-				    					})
-				    				},1500)
-				    			},
-				    			complete() {
-				    				that.btnSubmitLoading = false
-				    			}
-				    		});
-				    	}).catch(err => {
-				    		that.showDanger(err)
-				    	}).finally(res => {
-				    		that.btnSubmitLoading = false
-				    	})
-				    }
-				  });
-				} else {
-				  wx.showModal({
-				    title: '提示',
-				    content: '请更新您微信版本，来获取订阅消息功能',
-				    showCancel: false
-				  })
-				}
-				
-			},
-			cacurlatePrice() {
-				let additionalAmount = Number(this.submitForm.additionalAmount)
-				let floorPrice = Number(this.currSchool.floorPrice)
-				console.log(additionalAmount);
-				console.log(floorPrice);
-				let totalPrice = (additionalAmount + floorPrice).toFixed(2);
-				this.totalPrice = totalPrice
-			},
-			onGenderConfirm(e) {
+                return submitOrder(this)
+            },
+            cacurlatePrice() {
+                this.totalPrice = quotedPrice(this.currSchool.floorPrice, this.submitForm.additionalAmount)
+            },
+            onGenderConfirm(e) {
 				let item = e.selectedOptions[0]
 				this.submitForm.gender = item.value
 				this.genderText = item.text
@@ -539,13 +473,12 @@
 				this.showDatePopup = false
 			},
 			confirmTag() {
-				if(this.activeTagIndex == this.tagList.length - 1 && this.submitForm.tag =='') {
-					this.showWarning('请先输入物品类型')
-					return
-				}
-				if(this.activeTagIndex != this.tagList.length - 1) {
-					this.submitForm.tag = this.tagList[this.activeTagIndex].name
-				}
+				const tag = this.tagList[this.activeTagIndex]
+				if (!tag) return this.showWarning('请选择物品类型')
+				const custom = this.activeTagIndex === this.tagList.length - 1
+				const value = custom ? this.submitForm.tag.trim() : tag.name
+				if (!value) return this.showWarning('请输入物品类型')
+				this.submitForm.tag = value
 				this.showServiceTypePopup = false
 			},
 			setActiveTag(index) {

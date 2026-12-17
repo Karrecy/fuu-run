@@ -21,16 +21,6 @@ public interface QueueNames {
     String ORDER_DELIVERED_AUTO_COMPLETE = "order_delivered_auto_complete";
 
     /**
-     * 订单付款成功 队列
-     */
-    String ORDER_PAY_SUCCESS = "order_pay_success";
-
-    /**
-     * 订单退款成功 队列
-     */
-    String ORDER_REFUND_SUCCESS = "order_refund_success";
-
-    /**
      * 订单聊天异步存储 队列
      */
     String ORDER_CHAT_STORAGE = "order_chat_storage";

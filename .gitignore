@@ -13,8 +13,6 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-pnpm-lock.yaml
-package-lock.json
 
 # Vue / React / 前端打包文件
 *.log
@@ -39,6 +37,11 @@ package-lock.json
 *.log
 *.swp
 **/target/
+**/.flattened-pom.xml
+**/.umi/
+**/.umi-production/
+**/unpackage/
+**/types/cache/
 **/src/main/resources/cert/
 /bin/
 /build/

@@ -1,20 +1,16 @@
 package com.karrecy.payment.service.impl;
 
 import com.github.binarywang.wxpay.bean.notify.SignatureHeader;
-import com.github.binarywang.wxpay.bean.notify.WxPayNotifyResponse;
+import com.github.binarywang.wxpay.bean.notify.WxPayRefundNotifyV3Result;
+import com.github.binarywang.wxpay.exception.WxPayException;
 import com.github.binarywang.wxpay.bean.notify.WxPayNotifyV3Result;
-import com.github.binarywang.wxpay.bean.request.WxPayRefundRequest;
 import com.github.binarywang.wxpay.bean.request.WxPayRefundV3Request;
 import com.github.binarywang.wxpay.bean.request.WxPayUnifiedOrderV3Request;
-import com.github.binarywang.wxpay.bean.result.WxPayRefundResult;
-import com.github.binarywang.wxpay.bean.result.WxPayRefundV3Result;
 import com.github.binarywang.wxpay.bean.result.WxPayUnifiedOrderV3Result;
 import com.github.binarywang.wxpay.bean.result.enums.TradeTypeEnum;
 import com.github.binarywang.wxpay.service.WxPayService;
-import com.karrecy.common.constant.QueueNames;
 import com.karrecy.common.exception.PayException;
 import com.karrecy.common.utils.BigDecimalUtils;
-import com.karrecy.common.utils.redis.QueueUtils;
 import com.karrecy.payment.domain.vo.PayedVO;
 import com.karrecy.payment.properties.WxPayProperties;
 import com.karrecy.payment.service.IPayService;
@@ -40,45 +36,26 @@ public class PayServiceImpl implements IPayService {
 
     private final WxPayProperties wxPayProperties;
 
-    /**
-     * 支付回调
-     */
     @Override
-    public String payNotifyV3(String notifyData, HttpServletRequest request) {
-        SignatureHeader signatureHeader = this.getRequestHeader(request);
-        try{
-            // 使用maven包中的方法进行解析与验证
-            WxPayNotifyV3Result notifyV3Result =
-                    wxPayService.parseOrderNotifyV3Result(notifyData, signatureHeader);
-            WxPayNotifyV3Result.DecryptNotifyResult payResult = notifyV3Result.getResult();
-            log.info(payResult.toString());
-            //订单支付成功后执行
-            if (payResult.getTradeState().equals("SUCCESS")) {
-//                PaymentSuccessEvent paymentSuccessEvent = new PaymentSuccessEvent();
-//                paymentSuccessEvent.setOrderId(Long.valueOf(payResult.getOutTradeNo()));
-//                SpringUtils.context().publishEvent(paymentSuccessEvent);
-                QueueUtils.addBoundedQueueObject(
-                        QueueNames.ORDER_PAY_SUCCESS,
-                        payResult.getOutTradeNo());
-            }
-
+    public WxPayNotifyV3Result.DecryptNotifyResult parsePayment(String body, HttpServletRequest request) throws WxPayException {
+        WxPayNotifyV3Result.DecryptNotifyResult result =
+                wxPayService.parseOrderNotifyV3Result(body, getRequestHeader(request)).getResult();
+        if (!result.getAppid().equals(wxPayProperties.getAppId()) || !result.getMchid().equals(wxPayProperties.getMchId())) {
+            throw new PayException("支付通知商户信息不匹配");
         }
-        catch (Exception e){
-            log.error("【支付回调通知失败】:{}", e.getMessage());
-            return WxPayNotifyResponse.fail("微信支付-回调失败");
-        }
-
-        return WxPayNotifyResponse.success("OK");
+        return result;
     }
 
-    /**
-     * 请求微信支付
-     * @param desc
-     * @param orderId
-     * @param totalAmount
-     * @param openid
-     * @return
-     */
+    @Override
+    public WxPayRefundNotifyV3Result.DecryptNotifyResult parseRefund(String body, HttpServletRequest request) throws WxPayException {
+        WxPayRefundNotifyV3Result.DecryptNotifyResult result =
+                wxPayService.parseRefundNotifyV3Result(body, getRequestHeader(request)).getResult();
+        if (!result.getMchid().equals(wxPayProperties.getMchId()) || !result.getOutTradeNo().equals(result.getOutRefundNo())) {
+            throw new PayException("退款通知与原订单不匹配");
+        }
+        return result;
+    }
+
     @Override
     public PayedVO pay(String desc, Long orderId, BigDecimal totalAmount, String openid) {
         WxPayUnifiedOrderV3Request request = new WxPayUnifiedOrderV3Request();
@@ -122,46 +99,13 @@ public class PayServiceImpl implements IPayService {
             refundRequest.setNotifyUrl(wxPayProperties.getRefundUrl());
             refundRequest.setOutTradeNo(String.valueOf(orderId));
             refundRequest.setOutRefundNo(String.valueOf(orderId)); // 退款单号 每个订单最多退款一次
-            WxPayRefundV3Result wxPayRefundV3Result = wxPayService.refundV3(refundRequest);
-            log.info(String.valueOf(wxPayRefundV3Result));
+            wxPayService.refundV3(refundRequest);
         } catch (Exception e) {
             throw new PayException(e.getMessage());
         }
     }
-    /**
-     * 退款成功回调
-     * @param notifyData
-     * @param request
-     * @return
-     */
-    @Override
-    public String refundNotify(String notifyData, HttpServletRequest request) {
-        SignatureHeader signatureHeader = this.getRequestHeader(request);
-        try{
-            // 使用maven包中的方法进行解析与验证
-            WxPayNotifyV3Result notifyV3Result =
-                    wxPayService.parseOrderNotifyV3Result(notifyData, signatureHeader);
-            WxPayNotifyV3Result.DecryptNotifyResult payResult = notifyV3Result.getResult();
-            log.info(payResult.toString());
-            QueueUtils.addBoundedQueueObject(
-                    QueueNames.ORDER_REFUND_SUCCESS,
-                    payResult.getOutTradeNo());
-        }
-        catch (Exception e){
-            log.error("【退款回调通知失败】:{}", e.getMessage());
-            return WxPayNotifyResponse.fail("微信退款-回调失败");
-        }
 
-        return WxPayNotifyResponse.success("OK");
-    }
-
-    /**
-     * 获取回调请求头：签名相关
-     *
-     * @param request HttpServletRequest
-     * @return SignatureHeader
-     */
-    public SignatureHeader getRequestHeader(HttpServletRequest request) {
+    private SignatureHeader getRequestHeader(HttpServletRequest request) {
         // 获取通知签名
         String signature = request.getHeader("Wechatpay-Signature");
         String nonce = request.getHeader("Wechatpay-Nonce");

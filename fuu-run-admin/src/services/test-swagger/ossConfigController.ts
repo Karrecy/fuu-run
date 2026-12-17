@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 修改对象存储配置 修改对象存储配置 PUT /system/oss/config */
 export async function edit1(body: API.OssConfigBo, options?: { [key: string]: any }) {
@@ -55,7 +55,7 @@ export async function remove3(
 }
 
 /** 状态修改 状态修改 PUT /system/oss/config/changeStatus */
-export async function changeStatus(body: API.OssConfigBo, options?: { [key: string]: any }) {
+export async function changeStatus(body: Pick<API.OssConfigBo, 'ossConfigId' | 'configKey' | 'status'>, options?: { [key: string]: any }) {
   return request<API.RVoid>('/dev/system/oss/config/changeStatus', {
     method: 'PUT',
     headers: {

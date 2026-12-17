@@ -12,7 +12,6 @@ import ProForm, {
 } from '@ant-design/pro-form';
 import { listWx as list, editAgent } from '@/services/test-swagger/userWxController';
 import { list5 as listSchools } from '@/services/test-swagger/schoolController';
-import { list as listXcxUsers } from '@/services/test-swagger/userWxController';
 
 const TableList: React.FC = () => {
   const [createModalVisible, handleModalVisible] = useState<boolean>(false);
@@ -81,9 +80,9 @@ const TableList: React.FC = () => {
       title: '头像',
       dataIndex: ['userWx', 'avatar'],
       hideInSearch: true,
-      render: (avatar) => avatar ? (
+      render: (_, row) => row.userWx?.avatar ? (
         <Image
-          src={avatar}
+          src={row.userWx.avatar}
           width={40}
           height={40}
           style={{ borderRadius: '50%', objectFit: 'cover' }}
@@ -341,7 +340,7 @@ const TableList: React.FC = () => {
         ]}
         request={async (params, sorter, filter) => {
           try {
-            const queryParams: API.listWxParams = {
+            const queryParams = {
               userWxQuery: {
                 // 基本查询条件
                 uid: params.uid ? Number(params.uid) : undefined,
@@ -357,7 +356,7 @@ const TableList: React.FC = () => {
                 loginRegion: params.loginRegion,
                 userType: params.userType ? Number(params.userType) : undefined,
                 createId: params.createId ? Number(params.createId) : undefined,
-              },
+              } as API.UserWxQuery & API.DateFilters,
               pageQuery: {
                 pageSize: params.pageSize,
                 pageNum: params.current,
@@ -462,7 +461,7 @@ const TableList: React.FC = () => {
         <Descriptions column={1}>
           {detailColumns.map(({ label, key }) => (
             <Descriptions.Item key={key} label={label}>
-              {currentRow?.[key as keyof API.User]}
+              {String(currentRow?.[key as keyof API.User] ?? '-')}
             </Descriptions.Item>
           ))}
           <Descriptions.Item label="用户信息">

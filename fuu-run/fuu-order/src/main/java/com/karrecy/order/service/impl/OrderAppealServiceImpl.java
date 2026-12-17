@@ -1,16 +1,12 @@
 package com.karrecy.order.service.impl;
 
-import cn.binarywang.wx.miniapp.bean.WxMaSubscribeMessage;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.karrecy.common.config.FuuConfig;
-import com.karrecy.common.core.domain.entity.UserWx;
 import com.karrecy.common.core.domain.model.LoginUser;
 import com.karrecy.common.enums.*;
 import com.karrecy.common.exception.OrderException;
 import com.karrecy.common.helper.LoginHelper;
-import com.karrecy.common.utils.wx.WxHelper;
 import com.karrecy.order.domain.dto.OrderAppealDTO;
 import com.karrecy.order.domain.po.OrderAppeal;
 import com.karrecy.order.domain.po.OrderAttachment;
@@ -23,11 +19,11 @@ import com.karrecy.order.mapper.OrderMainMapper;
 import com.karrecy.order.mapper.OrderPaymentMapper;
 import com.karrecy.order.service.IOrderAppealService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.karrecy.payment.service.IPayService;
+import com.karrecy.common.constant.QueueNames;
+import com.karrecy.order.service.IOrderPaymentService;
 import com.karrecy.system.domain.po.Oss;
 import com.karrecy.system.mapper.OssMapper;
 import com.karrecy.system.mapper.UserWxMapper;
-import com.karrecy.system.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,7 +33,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 
 /**
  * <p>
@@ -48,7 +47,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OrderAppealServiceImpl extends ServiceImpl<OrderAppealMapper, OrderAppeal> implements IOrderAppealService {
 
-
     private final OrderAppealMapper orderAppealMapper;
     private final OrderMainMapper orderMainMapper;
     private final OrderPaymentMapper orderPaymentMapper;
@@ -56,8 +54,8 @@ public class OrderAppealServiceImpl extends ServiceImpl<OrderAppealMapper, Order
     private final UserWxMapper userWxMapper;
     private final OssMapper ossMapper;
 
-    private final IPayService payService;
-    private final WxHelper wxHelper;
+    private final IOrderPaymentService payments;
+    private final OrderEffects effects;
     private final FuuConfig fuuConfig;
 
     /**
@@ -69,7 +67,10 @@ public class OrderAppealServiceImpl extends ServiceImpl<OrderAppealMapper, Order
     public void submit(OrderAppealDTO orderAppealDTO) {
         //判断用户权限
         Long uid = LoginHelper.getUserId();
-        OrderMain orderMainDB = orderMainMapper.selectById(orderAppealDTO.getOrderId());
+        OrderMain orderMainDB = orderMainMapper.lock(orderAppealDTO.getOrderId());
+        if (!OrderStatus.DELIVERED.getCode().equals(orderMainDB.getStatus())) {
+            throw new OrderException("只有已送达且未确认的订单可以申诉");
+        }
         if (!ObjectUtil.equals(orderMainDB.getUserId(),uid)) {
             throw new OrderException("没有该权限");
         }
@@ -92,19 +93,27 @@ public class OrderAppealServiceImpl extends ServiceImpl<OrderAppealMapper, Order
         orderAppealMapper.insert(orderAppeal);
         if (ObjectUtil.isNotEmpty(orderAppealDTO.getOssAppealList())) {
             List<Oss> ossesDB = ossMapper.selectBatchIds(orderAppealDTO.getOssAppealList());
+            if (ossesDB.size() != new HashSet<>(orderAppealDTO.getOssAppealList()).size()) {
+                throw new OrderException("申诉凭证不存在，请重新上传");
+            }
             for (Oss oss : ossesDB) {
+                if (!FileType.APPEAL_IMAGES.getCode().equals(oss.getType())) {
+                    throw new OrderException("请选择申诉图片");
+                }
                 OrderAttachment orderAttachment = new OrderAttachment();
                 orderAttachment.setOrderId(orderAppealDTO.getOrderId());
                 orderAttachment.setFileType(oss.getFileSuffix());
                 orderAttachment.setFileName(oss.getFileName());
                 orderAttachment.setFileSize(oss.getFileSize());
                 orderAttachment.setFileUrl(oss.getUrl());
-                orderAttachment.setType(oss.getType());
+                orderAttachment.setAppealId(orderAppeal.getId());
+                orderAttachment.setType(FileType.APPEAL_IMAGES.getCode());
                 orderAttachmentMapper.insert(orderAttachment);
             }
         }
 
         orderMainDB.setStatus(OrderStatus.CLOSED.getCode());
+        orderMainDB.setDeadlineAt(null);
         orderMainMapper.updateById(orderMainDB);
 
     }
@@ -123,7 +132,7 @@ public class OrderAppealServiceImpl extends ServiceImpl<OrderAppealMapper, Order
             throw new OrderException("订单不存在");
         }
         LoginUser loginUser = LoginHelper.getLoginUser();
-        if (loginUser.getDeviceType().equals(DeviceType.WX.getCode())) {
+        if (DeviceType.WX.getDevice().equals(loginUser.getDeviceType())) {
             if (!ObjectUtil.equals(orderMainDB.getUserId(),uid) && !ObjectUtil.equals(orderMainDB.getRunnerId(),uid)){
                 throw new OrderException("没有该权限");
             }
@@ -133,77 +142,67 @@ public class OrderAppealServiceImpl extends ServiceImpl<OrderAppealMapper, Order
         List<OrderAppeal> orderAppealsDB = orderAppealMapper.selectList(new LambdaQueryWrapper<OrderAppeal>()
                 .eq(OrderAppeal::getOrderId, orderId)
                 .orderByDesc(OrderAppeal::getAppealTime));
-        for (OrderAppeal orderAppeal : orderAppealsDB) {
-            List<OrderAttachment> orderAttachmentsDB = orderAttachmentMapper.selectList(new LambdaQueryWrapper<OrderAttachment>().
-                    eq(OrderAttachment::getOrderId, orderAppeal.getOrderId())
-                    .eq(OrderAttachment::getType, FileType.APPEAL_IMAGES.getCode()));
-            OrderAppealVO orderAppealVO = new OrderAppealVO();
-            orderAppealVO.setOrderAppeal(orderAppeal);
-            List<String> urls = orderAttachmentsDB.stream()
-                    .map(OrderAttachment::getFileUrl)
-                    .collect(Collectors.toList());
-            orderAppealVO.setImageUrls(urls);
-            orderAppealVOS.add(orderAppealVO);
+        if (orderAppealsDB.isEmpty()) return orderAppealVOS;
+        List<OrderAttachment> evidence = orderAttachmentMapper.selectList(new LambdaQueryWrapper<OrderAttachment>()
+                .eq(OrderAttachment::getOrderId, orderId)
+                .eq(OrderAttachment::getType, FileType.APPEAL_IMAGES.getCode())
+                .orderByAsc(OrderAttachment::getId));
+        Map<Long, List<String>> grouped = new HashMap<>();
+        List<String> unassigned = new ArrayList<>();
+        for (OrderAttachment item : evidence) {
+            if (item.getAppealId() == null) unassigned.add(item.getFileUrl());
+            else grouped.computeIfAbsent(item.getAppealId(), key -> new ArrayList<>()).add(item.getFileUrl());
         }
-
-
+        for (OrderAppeal row : orderAppealsDB) {
+            OrderAppealVO view = new OrderAppealVO();
+            view.setOrderAppeal(row);
+            view.setImageUrls(grouped.getOrDefault(row.getId(), Collections.emptyList()));
+            if (orderAppealVOS.isEmpty() && !unassigned.isEmpty()) view.setLegacyImageUrls(unassigned);
+            orderAppealVOS.add(view);
+        }
         return orderAppealVOS;
     }
 
-    /**
-     * 处理申诉
-     * @param orderAppeal
-     */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void handle(OrderAppeal orderAppeal) {
-        String orderId = orderAppeal.getOrderId();
-        OrderMain orderMainDB = orderMainMapper.selectById(orderId);
-        OrderPayment orderPaymentDB = orderPaymentMapper.selectById(orderId);
-        if (orderAppeal.getAppealStatus().equals(Status.OK.getCode())) {
-            //退款 全额退款
-            payService.refund(Long.valueOf(orderId), orderPaymentDB.getActualPayment(), orderPaymentDB.getActualPayment());
-            //通知用户
-            List<WxMaSubscribeMessage.MsgData> msgData = wxHelper.buildOrderStatusData(
-                    Long.valueOf(orderId),
-                    orderMainDB.getTag(),
-                    "申诉已通过",
-                    "正在全额退款中"
-            );
-            UserWx orderUser = userWxMapper.selectOne(new LambdaQueryWrapper<UserWx>().eq(UserWx::getUid, orderMainDB.getUserId()));
-            wxHelper.sendSubMsg(
-                    msgData,
-                    WxHelper.PAGE_ORDER_DETAIL+"?id="+orderId,
-                    WxHelper.TEMPLATE_ORDER_STATUS_CHANGE,
-                    orderUser.getOpenid());
-            // 扣除跑腿员信用分
-            UserWx runner = userWxMapper.selectOne(new LambdaQueryWrapper<UserWx>().eq(UserWx::getUid, orderMainDB.getRunnerId()));
-            if (ObjectUtil.isNotEmpty(runner)) {
-                runner.setCreditScore(runner.getCreditScore() - fuuConfig.getCreditDeduction());
-                userWxMapper.updateById(runner);
-            }
+    public void handle(OrderAppeal decision) {
+        OrderAppeal original = orderAppealMapper.selectById(decision.getId());
+        if (original == null) throw new OrderException("申诉不存在");
+        Long id = Long.valueOf(original.getOrderId());
+        OrderMain order = orderMainMapper.lock(id);
+        if (!OrderStatus.CLOSED.getCode().equals(order.getStatus())
+                || !Status.PENDING.getCode().equals(original.getAppealStatus())) {
+            throw new OrderException("申诉状态已变更，请刷新后查看");
         }
-        if (orderAppeal.getAppealStatus().equals(Status.DISABLE.getCode())) {
-            //通知用户
-            List<WxMaSubscribeMessage.MsgData> msgData = wxHelper.buildOrderStatusData(
-                    Long.valueOf(orderId),
-                    orderMainDB.getTag(),
-                    "申诉已驳回",
-                    orderAppeal.getRemarks()
-            );
-            UserWx orderUser = userWxMapper.selectOne(new LambdaQueryWrapper<UserWx>().eq(UserWx::getUid, orderMainDB.getUserId()));
-            wxHelper.sendSubMsg(
-                    msgData,
-                    WxHelper.PAGE_ORDER_DETAIL+"?id="+orderId,
-                    WxHelper.TEMPLATE_ORDER_STATUS_CHANGE,
-                    orderUser.getOpenid());
+        boolean approved = Status.OK.getCode().equals(decision.getAppealStatus());
+        if (!approved && !Status.DISABLE.getCode().equals(decision.getAppealStatus())) {
+            throw new OrderException("请选择通过或驳回");
         }
-        orderAppeal.setUpdateTime(LocalDateTime.now());
-        orderAppeal.setUpdateId(LoginHelper.getUserId());
-        orderAppeal.setUpdateType(LoginHelper.getUserType().getCode());
-        orderAppealMapper.updateById(orderAppeal);
-        orderPaymentDB.setPaymentStatus(PayStatus.REFUND_IN_PROGRESS.getCode());
-        orderPaymentDB.setRefundPendingTime(LocalDateTime.now());
-        orderPaymentMapper.updateById(orderPaymentDB);
+        if (!approved && org.apache.commons.lang3.StringUtils.isBlank(decision.getRemarks())) {
+            throw new OrderException("请填写驳回原因");
+        }
+        // 按申请编号及原状态更新，重复审核不能再次退款或扣分。
+        int changed = orderAppealMapper.update(null, new LambdaUpdateWrapper<OrderAppeal>()
+                .eq(OrderAppeal::getId, original.getId())
+                .eq(OrderAppeal::getAppealStatus, Status.PENDING.getCode())
+                .set(OrderAppeal::getAppealStatus, decision.getAppealStatus())
+                .set(OrderAppeal::getRemarks, decision.getRemarks())
+                .set(OrderAppeal::getUpdateTime, LocalDateTime.now())
+                .set(OrderAppeal::getUpdateId, LoginHelper.getUserId())
+                .set(OrderAppeal::getUpdateType, LoginHelper.getUserType().getCode()));
+        if (changed != 1) throw new OrderException("申诉已处理");
+        if (approved) {
+            OrderPayment payment = orderPaymentMapper.selectById(id);
+            payments.requestRefund(payment, payment.getActualPayment());
+            if (order.getRunnerId() != null) userWxMapper.deductCredit(order.getRunnerId(), fuuConfig.getCreditDeduction(), fuuConfig.getCreditLowerLimit());
+            effects.notifyUser(order, false, "申诉已通过", "正在全额退款中");
+        } else {
+            // 驳回后给用户完整的确认时间，原来的延迟任务会校验新截止时间。
+            order.setStatus(OrderStatus.DELIVERED.getCode());
+            order.setDeadlineAt(LocalDateTime.now().plusHours(fuuConfig.getAutoCompleteTtl()));
+            orderMainMapper.updateById(order);
+            effects.schedule(QueueNames.ORDER_DELIVERED_AUTO_COMPLETE, order);
+            effects.notifyUser(order, false, "申诉已驳回", decision.getRemarks());
+        }
     }
 }

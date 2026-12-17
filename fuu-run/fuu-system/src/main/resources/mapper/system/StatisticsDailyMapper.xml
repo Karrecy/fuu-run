@@ -31,4 +31,30 @@
         <result column="create_time" property="createTime" />
     </resultMap>
 
+    <!-- 各金额按实际发生日归集。各表先聚合，避免订单与多条流水相乘。 -->
+    <select id="summarize" resultType="com.karrecy.common.core.domain.entity.StatisticsDaily">
+        SELECT COUNT(*) AS total_orders,
+               COUNT(CASE WHEN status=5 THEN 1 END) AS canceled_orders,
+               COUNT(CASE WHEN status=10 THEN 1 END) AS completed_orders,
+               COUNT(CASE WHEN service_type=0 THEN 1 END) AS delivery_orders,
+               COUNT(CASE WHEN service_type=1 THEN 1 END) AS purchase_orders,
+               COUNT(CASE WHEN service_type=2 THEN 1 END) AS universal_orders,
+               (SELECT COUNT(DISTINCT order_id) FROM order_appeal
+                 WHERE appeal_time >= #{start} AND appeal_time &lt; #{end}) AS appealed_orders,
+               (SELECT COALESCE(SUM(actual_payment),0) FROM order_payment
+                 WHERE payment_time >= #{start} AND payment_time &lt; #{end}) AS total_payment,
+               (SELECT COALESCE(SUM(refund_amount),0) FROM order_payment
+                 WHERE payment_status=3 AND refund_time >= #{start} AND refund_time &lt; #{end}) AS total_refund,
+               (SELECT COUNT(*) FROM user WHERE device_type=1 AND create_time >= #{start} AND create_time &lt; #{end}) AS new_users,
+               (SELECT COUNT(DISTINCT uid) FROM runner_apply WHERE status=1
+                 AND update_time >= #{start} AND update_time &lt; #{end}) AS new_runners
+        FROM order_main WHERE create_time >= #{start} AND create_time &lt; #{end}
+    </select>
+
+    <select id="profit" resultType="com.karrecy.common.core.domain.entity.StatisticsDaily">
+        SELECT COALESCE(SUM(profit_plat),0) AS platform_profit,
+               COALESCE(SUM(profit_runner),0) AS runner_profit,
+               COALESCE(SUM(profit_agent),0) AS agent_profit
+        FROM capital_flow WHERE type=0 AND create_time >= #{start} AND create_time &lt; #{end}
+    </select>
 </mapper>

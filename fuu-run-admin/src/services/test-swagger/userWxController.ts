@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 获取WX用户列表 获取WX用户列表 GET /system/userwx/list */
 export async function listWx(

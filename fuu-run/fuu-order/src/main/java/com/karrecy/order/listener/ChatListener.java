@@ -9,7 +9,6 @@ import com.karrecy.common.core.domain.model.ChatBody;
 import com.karrecy.common.enums.DeviceType;
 import com.karrecy.common.enums.Status;
 import com.karrecy.common.enums.UserType;
-import com.karrecy.common.utils.BeanCopyUtils;
 import com.karrecy.common.utils.JsonUtils;
 import com.karrecy.common.utils.redis.QueueUtils;
 import com.karrecy.common.utils.wx.WxHelper;
@@ -21,10 +20,7 @@ import com.karrecy.order.service.IOrderProgressService;
 import com.karrecy.system.service.IUserService;
 import com.karrecy.system.service.IUserWxService;
 import lombok.AllArgsConstructor;
-import lombok.RequiredArgsConstructor;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import me.chanjar.weixin.common.error.WxErrorException;
 import org.springframework.beans.BeanUtils;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationListener;
@@ -33,7 +29,6 @@ import org.springframework.stereotype.Component;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
-
 
 /**
  * 聊天监听 解耦
@@ -76,6 +71,7 @@ public class ChatListener implements ApplicationListener<ApplicationReadyEvent> 
     }
 
     private void notifyWx(String data) {
+        if (wxHelper.getChatTemplate().isEmpty()) return;
         try {
             ChatBody chatBody = JsonUtils.parseObject(data, ChatBody.class);
             OrderMain orderMainDB = orderMainService.getById(chatBody.getOrderId());
@@ -91,7 +87,6 @@ public class ChatListener implements ApplicationListener<ApplicationReadyEvent> 
                 if (ObjectUtil.equals(sender.getUserType(), UserType.SYSTEM.getCode())) senderName = "系统";
 
             }
-
 
             Collection<Long> recipientIds = chatBody.getRecipientIds();
             for (Long recipientId : recipientIds) {
@@ -112,7 +107,7 @@ public class ChatListener implements ApplicationListener<ApplicationReadyEvent> 
                     wxHelper.sendSubMsg(
                             msgData,
                             WxHelper.PAGE_CHAT+"?orderId="+chatBody.getOrderId(),
-                            WxHelper.TEMPLATE_MSG_UN_READ,
+                            wxHelper.getChatTemplate(),
                             String.valueOf(user.getUserWx().getOpenid())
                     );
                 }
@@ -133,6 +128,5 @@ public class ChatListener implements ApplicationListener<ApplicationReadyEvent> 
             orderChat.setRecipients(listStr);
             orderChatService.save(orderChat);
     }
-
 
 }

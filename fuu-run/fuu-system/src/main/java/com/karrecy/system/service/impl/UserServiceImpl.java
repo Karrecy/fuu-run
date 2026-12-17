@@ -7,13 +7,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.karrecy.common.constant.CacheConstants;
 import com.karrecy.common.constant.UserConstants;
 import com.karrecy.common.core.domain.R;
-import com.karrecy.common.core.domain.entity.StatisticsDaily;
 import com.karrecy.common.core.domain.entity.User;
 import com.karrecy.common.core.domain.entity.UserPc;
 import com.karrecy.common.core.domain.entity.UserWx;
 import com.karrecy.common.enums.DeviceType;
 import com.karrecy.common.enums.Status;
-import com.karrecy.common.enums.UserType;
 import com.karrecy.common.exception.ServiceException;
 import com.karrecy.common.helper.LoginHelper;
 import com.karrecy.common.utils.ServletUtils;
@@ -26,16 +24,12 @@ import com.karrecy.system.service.IUserService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.RequiredArgsConstructor;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 
 /**
  * <p>
@@ -154,34 +148,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     }
 
     /**
-     * 统计用户数据
-     * @param statistics
-     * @param lastDay
-     * @param today
-     */
-    @Override
-    public void calculateUserStatistics(StatisticsDaily statistics, LocalDate lastDay, LocalDate today) {
-        List<User> users = userMapper.selectList(
-                new LambdaQueryWrapper<User>()
-                        .between(User::getCreateTime, lastDay, today)
-                        .eq(User::getDeviceType, DeviceType.WX.getCode())
-        );
-        Integer newUsers = 0;
-        Integer newRunners = 0;
-        if (ObjectUtil.isEmpty(users)) return;
-        for (User user : users) {
-            if (ObjectUtil.equals(user.getUserType(), UserType.RUNNER_USER.getCode())) {
-                newRunners++;
-            }
-            if (ObjectUtil.equals(user.getUserType(), UserType.COMMON_USER.getCode())) {
-                newUsers++;
-            }
-        }
-        statistics.setNewUsers(newUsers);
-        statistics.setNewRunners(newRunners);
-    }
-
-    /**
      * 计算从当前时间到午夜剩余的秒数
      *
      * @return 剩余秒数
@@ -192,6 +158,5 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         Duration duration = Duration.between(now, midnight); // 计算时间差
         return duration;
     }
-
 
 }

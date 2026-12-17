@@ -29,6 +29,9 @@ public class OrderAttachment implements Serializable {
     @TableField("order_id")
     private Long orderId;
 
+    /** 仅申诉凭证有值，旧数据不猜测所属申诉。 */
+    private Long appealId;
+
     /**
      * 文件原始名
      */
@@ -58,6 +61,5 @@ public class OrderAttachment implements Serializable {
      */
     @TableField("type")
     private Integer type;
-
 
 }

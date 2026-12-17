@@ -210,7 +210,7 @@ const TableList: React.FC = () => {
               pageSize,
               pageNum: current,
             },
-            school: restParams,
+            school: { ...restParams, name: restParams.name },
           });
           
           return {
@@ -256,12 +256,12 @@ const TableList: React.FC = () => {
                   file as File
                 );
                 if (res.code === 200 && res.data) {
-                  onSuccess({ url: res.data.url || res.data });
+                  onSuccess?.({ url: res.data.url || res.data });
                 } else {
-                  onError(new Error('上传失败'));
+                  onError?.(new Error('上传失败'));
                 }
               } catch (error) {
-                onError(new Error('上传失败'));
+                onError?.(new Error('上传失败'));
               }
             },
           }}
@@ -380,12 +380,12 @@ const TableList: React.FC = () => {
                 );
                 if (res.code === 200 && res.data) {
                   const url = res.data.url || res.data;
-                  onSuccess({ url });
+                  onSuccess?.({ url });
                 } else {
-                  onError(new Error('上传失败'));
+                  onError?.(new Error('上传失败'));
                 }
               } catch (error) {
-                onError(new Error('上传失败'));
+                onError?.(new Error('上传失败'));
               }
             },
           }}

@@ -1,7 +1,3 @@
-﻿import component from "@/locales/bn-BD/component";
-import { Routes } from "@umijs/renderer-react/dist/browser";
-import route from "mock/route";
-
 /**
  * @name umi 的路由配置
  * @description 只支持 path,component,routes,redirect,wrappers,name,icon 的配置
@@ -33,51 +29,17 @@ export default [
     component: './Welcome',
   },
   {
-    path: '/admin',
-    name: 'admin',
-    icon: 'crown',
-    access: 'canAdmin',
-    routes: [
-      {
-        path: '/admin',
-        redirect: '/admin/sub-page',
-      },
-      {
-        path: '/admin/sub-page',
-        name: 'sub-page',
-        component: './Admin',
-      },
-    ],
+    name: 'dashboard',
+    icon: 'dashboard',
+    path: '/dashboard',
+    routes: [{
+      path: '/dashboard/analysis',
+      name: 'analysis',
+      component: './dashboard/analysis',
+      perms: 'dashboard:analysis:view',
+      access: 'routeFilter',
+    }],
   },
-
-  // {
-  //   name: 'dashboard',
-  //   icon: 'dashboard',
-  //   path: '/dashboard',
-  //   routes: [
-  //     {
-  //       path: '/dashboard/analysis',
-  //       name: 'analysis',
-  //       component: './dashboard/analysis',
-  //       perms: 'dashboard:analysis:view',
-  //       access: 'routeFilter',
-  //     },
-  //     // {
-  //     //   path: '/dashboard/monitor',
-  //     //   name: 'monitor',
-  //     //   component: './dashboard/monitor',
-  //     //   perms: 'dashboard:monitor:view',
-  //     //   access: 'routeFilter',
-  //     // },
-  //     // {
-  //     //   path: '/dashboard/workbench',
-  //     //   name: 'workbench',
-  //     //   component: './dashboard/workbench',
-  //     //   perms: 'dashboard:workbench:view',
-  //     //   access: 'routeFilter',
-  //     // },
-  //   ]
-  // },
   {
     name: 'user-manage',
     icon: 'user',

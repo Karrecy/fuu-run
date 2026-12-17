@@ -1,14 +1,14 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 删除tags 删除tags DELETE /order/tag/${param0} */
 export async function remove4(
   // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
-  params: API.remove4Params,
+  params: { id: number | string },
   options?: { [key: string]: any },
 ) {
-  const { schoolRegionIds: param0, ...queryParams } = params;
+  const { id: param0, ...queryParams } = params;
   return request<API.RVoid>(`/dev/order/tag/${param0}`, {
     method: 'DELETE',
     params: { ...queryParams },

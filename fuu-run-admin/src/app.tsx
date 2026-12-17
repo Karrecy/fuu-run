@@ -27,7 +27,6 @@ export async function getInitialState(): Promise<{
       const msg = await queryCurrentUser({
         skipErrorHandler: true,
       });
-      console.log('API Response:', msg);
       if (msg.code === 200 && msg.data) {
         return msg.data;
       }
@@ -48,7 +47,6 @@ export async function getInitialState(): Promise<{
   const { location } = history;
   if (location.pathname !== loginPath) {
     const currentUser = await fetchUserInfo();
-    console.log('Current User:', currentUser);
     return {
       fetchUserInfo,
       currentUser,
@@ -73,13 +71,11 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
       },
     },
     waterMarkProps: {
-      content: initialState?.currentUser?.name,
+      content: initialState?.currentUser?.user?.userPc?.name,
     },
     footerRender: () => <Footer />,
     onPageChange: () => {
       const { location } = history;
-      console.log('Page Change - Current User:', initialState?.currentUser);
-      console.log('Page Change - Location:', location);
       
       // 如果是登录页面，且已经登录，则跳转到首页
       if (initialState?.currentUser && location.pathname === loginPath) {

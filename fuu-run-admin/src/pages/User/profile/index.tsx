@@ -1,6 +1,6 @@
 import { Card, Descriptions, Avatar, Tabs, Tag, Switch, Button, Input, message, Form, Modal, Upload } from 'antd';
 import { PageContainer } from '@ant-design/pro-components';
-import { useModel } from 'umi';
+import { useModel } from '@umijs/max';
 import { useState } from 'react';
 import { updateProfile, updatePwd, sendEmailCode, bindEmail } from '@/services/test-swagger/profileController';
 import { upload } from '@/services/test-swagger/ossController';
@@ -11,7 +11,7 @@ const Profile: React.FC = () => {
   const { initialState, setInitialState } = useModel('@@initialState');
   const userInfo = initialState?.currentUser?.user;
   const userPc = userInfo?.userPc;
-  const [emailEnable, setEmailEnable] = useState(userPc?.emailEnable || false);
+  const [emailEnable, setEmailEnable] = useState(userPc?.emailEnable === 1);
   const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
   const [isEmailModalVisible, setIsEmailModalVisible] = useState(false);
   const [emailForm] = Form.useForm();
@@ -20,11 +20,11 @@ const Profile: React.FC = () => {
   const [avatarUrl, setAvatarUrl] = useState(userPc?.avatar);
 
   // 格式化性别显示
-  const formatSex = (sex: number) => {
+  const formatSex = (sex?: number) => {
     switch (sex) {
       case 1:
         return '男';
-      case 2:
+      case 0:
         return '女';
       default:
         return '未知';
@@ -116,8 +116,8 @@ const Profile: React.FC = () => {
   const handleAvatarUpload = async (file: File) => {
     try {
       const response = await upload(
-        { type: 4 },  // 请求参数
-        { name: '' }, // 请求体参数
+        { type: 4, name: file.name },
+        {},
         file,
       );
       
@@ -364,45 +364,6 @@ const Profile: React.FC = () => {
       </Modal>
     </PageContainer>
   );
-};
-
-// 登录日志组件
-const LoginLogs: React.FC = () => {
-  const columns = [
-    {
-      title: '登录时间',
-      dataIndex: 'loginTime',
-      key: 'loginTime',
-    },
-    {
-      title: '登录IP',
-      dataIndex: 'ip',
-      key: 'ip',
-    },
-    {
-      title: '登录地点',
-      dataIndex: 'location',
-      key: 'location',
-    },
-    {
-      title: '设备类型',
-      dataIndex: 'deviceType',
-      key: 'deviceType',
-    },
-  ];
-
-  // 这里应该从API获取登录日志数据
-  const data = [
-    {
-      key: '1',
-      loginTime: '2024-03-20 14:30:00',
-      ip: '192.168.1.1',
-      location: '北京市',
-      deviceType: 'PC',
-    },
-  ];
-
-  return <Table columns={columns} dataSource={data} />;
 };
 
 export default Profile;

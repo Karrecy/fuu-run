@@ -128,6 +128,7 @@
 		{
 			"path": "pages/API/order/list/list",
 			"style": {
+                "enablePullDownRefresh": true,
 				"navigationBarTitleText": "",
 				"navigationStyle": "custom"
 			}

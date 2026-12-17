@@ -43,14 +43,7 @@
 				<nut-tag v-if="item.serviceType == 1" custom-color="#f9e2c0" text-color="#ef940d">帮买</nut-tag>
 				<nut-tag v-if="item.serviceType == 2" custom-color="#f9dfff" text-color="#e077ec">万能帮</nut-tag>
 				<span class="tag">{{item.tag}}</span>
-				<span v-if="item.status == 0" class="status">待支付</span>
-				<span v-if="item.status == 1" class="status">待接单</span>
-				<span v-if="item.status == 2" class="status">待配送</span>
-				<span v-if="item.status == 3" class="status">配送中</span>
-				<span v-if="item.status == 4" class="status">已送达</span>
-				<span v-if="item.status == 5" class="status">已取消</span>
-				<span v-if="item.status == 10" class="status">已完成</span>
-				<span v-if="item.status == 11" class="status">已申诉</span>
+				<span class="status">{{ orderStatus[item.status] }}</span>
 			</div>
 			<div class="orderDesc">
 				{{item.detail}}
@@ -94,6 +87,8 @@
 </template>
 
 <script>
+	import { whenReady } from '@/request/apis/login.js'
+    import { orderStatus, resetOrders, loadOrders } from '@/utils/orders.js'
 	import {
 		markRaw
 	} from "vue"
@@ -113,6 +108,9 @@
 			return {
 				safeAreaInsets:safeAreaInsets,
 				skeletonLoading:true,
+                orderStatus,
+                listRevision: 0,
+                listLoading: false,
 				dateText:'选择日期',
 				date: ['2019-12-23', '2019-12-26'],
 				startDate: '',
@@ -187,22 +185,30 @@
 			}
 		},
 
-		onLoad() {
-			console.log(safeAreaInsets);
-			
-			this.skeletonLoading = true
-			this.initDate()
-			this.initData()
-			this.getList()
+		onLoad() { this.initDate() },
+		onShow() {
+			this.stopReady = whenReady(this.$store, () => {
+				if (!this.$store.state.currSchool?.id) return
+				if (!this.currSchool || this.currSchool.id !== this.$store.state.currSchool.id) {
+					this.initData()
+				}
+				this.resizePage()
+				this.getList()
+			})
 		},
-		onReachBottom() {
+		onHide() { this.stopReady?.() },
+		onUnload() {
+			this.stopReady?.()
+			this.listRevision++
+		},
+        onReachBottom() {
 			if (this.hasMore) {
 				this.getList(); // 触底时加载更多
 			}
 		},
 		onPullDownRefresh() {
-			// this.resizePage()
-			// this.getList()
+			this.resizePage()
+			this.getList()
 		},
 		methods: {
 			toDetail(id) {
@@ -244,7 +250,7 @@
 				this.dateVisible = false
 				console.log(this.date);
 				this.queryParams.beginTime = this.date[0]+' 00:00:00'
-				this.queryParams.endTime = this.date[1]+' 00:00:00'
+				this.queryParams.endTime = dayjs(this.date[1]).add(1, 'day').format('YYYY-MM-DD 00:00:00')
 				let formattedEndTime = this.date[1].split('-').slice(1).join('-');
 				this.dateText = this.date[0] + '至' + formattedEndTime
 				this.resizePage()
@@ -299,39 +305,16 @@
 			getDate(daysOffset) {
 				const date = new Date();
 				date.setDate(date.getDate() + daysOffset);
-				return date.toISOString().split("T")[0]; // 格式化为 yyyy-MM-dd
+				return dayjs(date).format('YYYY-MM-DD')
 			},
 			resizePage() {
-				this.queryParams.pageNum = 1;
-				this.queryParams.pageSize = 20;
-				this.rows = [];
-				this.total = 0;
-				this.hasMore = true
-			},
-			getList() {
-				getListOrderUser(this.queryParams).then(res => {
-					console.log(res);
-					this.total = res.total
-					let data = res.rows
-					for (var i = 0; i < data.length; i++) {
-						data[i].timeAgo = dayjs(data[i].createTime).fromNow()
-					}
-					this.rows.push(...data)
-					this.queryParams.pageNum += 1;
-					this.hasMore = data.length > 0
-					this.skeletonLoading = false
-					uni.stopPullDownRefresh();
-				})
-				.catch(err => {
-					uni.showToast({
-						title:err,
-						icon:"none",
-						duration:3000
-					})
-				})
-			},
-		}
-	}
+                resetOrders(this)
+            },
+            getList() {
+                return loadOrders(this, getListOrderUser, time => dayjs(time).fromNow())
+            }
+        }
+    }
 </script>
 
 <style>

@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 根据地址ID删除地址 根据地址ID删除地址 DELETE /address/address/${param0} */
 export async function remove6(

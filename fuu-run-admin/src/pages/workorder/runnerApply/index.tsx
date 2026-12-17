@@ -304,7 +304,7 @@ const RunnerApplyList: React.FC = () => {
                 realname: searchText,
                 schoolId: selectedSchool,
                 status: selectedStatus,
-              },
+              } as API.RunnerApply & API.DateFilters,
             };
 
             // 添加创建时间范围参数

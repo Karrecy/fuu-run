@@ -9,14 +9,14 @@
 			</div>
 	    </template>
 		<template #content>
-		  <div class="h-full">
+		  <div v-if="weather.weather !== '无数据'" class="h-full">
 			  <image style="width: 18px;height: 18px;vertical-align: sub;" :src="decodeURIComponent('/static/weather/'+weather.weather+'.png')"></image>
 			  <span>{{ ' ' + weather.temperature + '°'}}</span>
 		  </div>
 		</template>
 	  </nut-navbar>
 	  
-	  <nut-swiper :init-page="page" :pagination-visible="true" pagination-color="#426543" auto-play="3000">
+	  <nut-swiper v-if="list.length" :init-page="0" :pagination-visible="true" pagination-color="#426543" auto-play="3000">
 		   <nut-swiper-item v-for="item in list" :key="item">
 			  <img :src="item" alt="" />
 			</nut-swiper-item>
@@ -35,7 +35,6 @@
 	    <nut-grid-item @click="toOrderWanneg" text="万能"><nut-icon font-class-name="gridIcon" name="/static/index/wan.jpg" /></nut-grid-item>
 	  </nut-grid>
 	  
-	  <!-- <span @click="toLogin">test</span> -->
 	  
 
   <nut-toast></nut-toast>
@@ -44,15 +43,11 @@
 </template>
 <script>
 	import { getWeatherByAdcode } from "@/request/apis/amap.js"
-	import { getCarousel } from "@/request/apis/login.js"
-	import { toRaw } from "vue";
-	export default {
+	import { getCarousel, whenReady } from "@/request/apis/login.js"
+		export default {
 		data() {
 			return {
-				list:[
-            'http://static.singoval.com/karrecy-fuu-run/2025/03/06/bab257d740f14abbbcd1e605a131cce1png',
-            'http://static.singoval.com/karrecy-fuu-run/2025/03/06/aa76e46925d64c8480a354545148d153jpg',
-          ],
+				list: [],
 				weather: {
 					weather:'无数据',
 					temperature:'~'
@@ -64,97 +59,18 @@
 				orderServers:[]
 			}
 		},
-		watch:{
-			"$store.state.appLaunch": function(val, oldval) {
-					console.log(val,oldval);
-					if(val) {
-						this.initSchool()
-					}
-			}
-		},
-		mounted() {
-			console.log("mounted");
-			this.initSchool()
-			
-		},
 		onLoad() {
-			console.log("index onLoad");
-			getCarousel().then(res => {
-				this.list = res.data
+			this.stopReady = whenReady(this.$store, () => {
+				getCarousel().then(res => { this.list = res.data || [] })
+					.catch(() => { this.list = [] })
+				const school = this.$store.state.currSchool
+				if (!school) return
+				this.currSchool = school
+				this.initWeather()
 			})
-			const checkOperationStatus = setInterval(() => {
-			  if (this.$store.state.appLaunch) {
-				  this.initSchool()
-				  this.initWeather()
-				clearInterval(checkOperationStatus);
-				console.log('首页的js文件中的代码执行');
-			  }
-			}, 100); // 每100毫秒检查一次状态变化
-			
 		},
-		onShow() {
-			
-		},
+		onUnload() { this.stopReady?.() },
 		methods: {
-			toLogin() {
-				uni.navigateTo({
-					url:'/pages/API/login/login'
-				})
-			},
-			toChat() {
-				
-				uni.navigateTo({
-					url:"/pages/API/chat/chat"
-				})
-			},
-			toDetail() {
-				uni.navigateTo({
-					url:"/pages/API/order/detail/detail"
-				})
-			},
-			test() {
-				const SUBSCRIBE_ID = 'nFzHoJjaKP8W6jdiFZkXsX6Z2A1u6O1F7wGrNAUpBlY' // 模板ID
-				let that = this;
-				    if (wx.requestSubscribeMessage) {
-				      wx.requestSubscribeMessage({
-				        tmplIds: [SUBSCRIBE_ID],
-				        success(res) {
-				          if (res[SUBSCRIBE_ID] === 'accept') {
-				            // 用户主动点击同意...do something
-				          } else if (res[SUBSCRIBE_ID] === 'reject') {
-				            // 用户主动点击拒绝...do something
-				          } else {
-				            wx.showToast({
-				              title: '授权订阅消息有误',
-				              icon: 'none'
-				            })
-				          }
-				        },
-				        fail(res) {
-				          // 20004:用户关闭了主开关，无法进行订阅,引导开启
-				          if (res.errCode == 20004) {
-				          	// 显示引导设置弹窗
-				            that.setData({
-				              isShowSetModel: true
-				            })
-				          }else{
-				          	// 其他错误信息码，对应文档找出原因
-				            wx.showModal({
-				              title: '提示',
-				              content: res.errMsg,
-				              showCancel: false
-				            })
-				          }
-				        }
-				      });
-				    } else {
-				      wx.showModal({
-				        title: '提示',
-				        content: '请更新您微信版本，来获取订阅消息功能',
-				        showCancel: false
-				      })
-				    }
-			},
 			toOrderQusong() {
 				uni.navigateTo({
 					url:"/pages/API/order/qusong/qusong"
@@ -170,56 +86,22 @@
 					url:"/pages/API/order/wanneng/wanneng"
 				})
 			},
-			toOrderSubmit(){
-				// uni.navigateTo({
-				// 	url:"/pages/API/order/qusong/qusong"
-				// })
-				// uni.navigateTo({
-				// 	url:"/pages/API/order/bangmai/bangmai"
-				// })
-				uni.navigateTo({
-					url:"/pages/API/order/wanneng/wanneng"
-				})
-				// uni.navigateTo({
-				// 	url:"/pages/API/order/test/test"
-				// })
-			},
-			initSchool(){
-				let currSchool = this.$store.state.currSchool;
-				console.log(currSchool);
-				if(currSchool == null) {
-					
+			async initWeather() {
+				const store = this.$store
+				if (store.state.weather) {
+					this.weather = store.state.weather
+					return
 				}
-				else {
-					this.loadSchoolByStore();
-				}
-			},
-			initWeather() {
-				console.log('initWeather');
-				let temp = this.$store.state.weather || null;
-				if(temp !== null && temp != '') {
-					this.weather = temp
-				}else {
-					let school = this.$store.state.currSchool
-					console.log(school);
-					if(school !== null && school != '') {
-						console.log(222);
-						getWeatherByAdcode(school.adcode).then(res => {
-							console.log(res);
-							this.$store.commit('setWeather',res.data)
-							this.weather = res.data
-						})
+				try {
+					const { data } = await getWeatherByAdcode(this.currSchool.adcode)
+					if (data?.weather) {
+						store.commit('setWeather', data)
+						this.weather = data
 					}
+				} catch (_) {
+					// 未配置天气服务时仍可下单。
 				}
-				console.log(this.weather);
 			},
-			
-			loadSchoolByStore(){
-				this.currSchool = toRaw(this.$store.state.currSchool);
-				console.log(this.currSchool);
-			},
-	
-			
 			goToSelectSchool(){
 				uni.navigateTo({
 					url:"/pages/API/school/select/select"

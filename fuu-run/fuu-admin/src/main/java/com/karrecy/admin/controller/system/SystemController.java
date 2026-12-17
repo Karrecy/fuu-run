@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/system/system")
 public class SystemController extends BaseController {
 
-    private final FuuConfig fuuConfig;
+    private final com.karrecy.system.service.RuntimeSettings settings;
     private final IPermService permService;
     private final IRolePermService rolePermService;
     private final IUserService userService;
@@ -54,17 +54,8 @@ public class SystemController extends BaseController {
      */
     @PostMapping("/config/edit")
     @SaCheckPermission("system:system:config:edit")
-    public R<Void> edit(@RequestBody FuuConfig config) {
-        fuuConfig.setName(config.getName());
-        fuuConfig.setVersion(config.getVersion());
-        fuuConfig.setCopyrightYear(config.getCopyrightYear());
-        fuuConfig.setPayCancelTtl(config.getPayCancelTtl());
-        fuuConfig.setAutoCompleteTtl(config.getAutoCompleteTtl());
-        fuuConfig.setCompletionImagesLimit(config.getCompletionImagesLimit());
-        fuuConfig.setCreditUpperLimit(config.getCreditUpperLimit());
-        fuuConfig.setCreditLowerLimit(config.getCreditLowerLimit());
-        fuuConfig.setCreditDeduction(config.getCreditDeduction());
-        fuuConfig.setMaxAddress(config.getMaxAddress());
+    public R<Void> edit(@Validated @RequestBody FuuConfig config) throws com.fasterxml.jackson.core.JsonProcessingException {
+        settings.save(config);
         return R.ok();
     }
     /**

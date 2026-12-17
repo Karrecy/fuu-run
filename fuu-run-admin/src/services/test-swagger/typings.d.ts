@@ -67,6 +67,8 @@ declare namespace API {
   };
 
   type CapitalFlow = {
+    beginTime?: string;
+    endTime?: string;
     id?: number;
     /** 订单id */
     orderId?: number;
@@ -106,7 +108,7 @@ declare namespace API {
 
   type detailParams = {
     /** 订单ID */
-    orderId: number;
+    orderId: string;
   };
 
   type downloadParams = {
@@ -142,7 +144,7 @@ declare namespace API {
 
   type getAppealParams = {
     /** 要查询的订单ID */
-    orderId: number;
+    orderId: string;
   };
 
   type getByIdParams = {
@@ -162,7 +164,7 @@ declare namespace API {
 
   type initchatParams = {
     /** 订单ID */
-    orderId: number;
+    orderId: string;
   };
 
   type list1Params = {
@@ -176,12 +178,12 @@ declare namespace API {
   };
 
   type list3Params = {
-    bo: OssConfigBo;
+    bo: Partial<OssConfigBo>;
     pageQuery: PageQuery;
   };
 
   type list4Params = {
-    tags: Tags;
+    tags: Partial<Tags>;
     pageQuery: PageQuery;
   };
 
@@ -201,7 +203,7 @@ declare namespace API {
 
   type list7Params = {
     /** 包含查询参数的校区对象 */
-    school: School;
+    school: Partial<School>;
     /** 包含分页详细信息的分页查询对象 */
     pageQuery: PageQuery;
   };
@@ -321,6 +323,7 @@ declare namespace API {
   type OrderAppealVO = {
     orderAppeal?: OrderAppeal;
     imageUrls?: string[];
+    legacyImageUrls?: string[];
   };
 
   type OrderAttachment = {
@@ -341,14 +344,14 @@ declare namespace API {
 
   type OrderCancelDTO = {
     /** 订单id */
-    orderId?: number;
+    orderId?: string;
     /** 取消原因 */
     cancelReason?: string;
   };
 
   type OrderChat = {
     id?: number;
-    orderId?: number;
+    orderId?: string;
     /** 发送者id */
     senderId?: number;
     /** 发送者类型 */
@@ -361,7 +364,9 @@ declare namespace API {
     message?: string;
     /** 已读ids */
     readIds?: string;
-    createTime?: string;
+    createTime: string;
+    senderAvatar?: string;
+    senderName?: string;
   };
 
   type OrderCompleteDTO = {
@@ -370,6 +375,7 @@ declare namespace API {
   };
 
   type OrderDetailVO = {
+    hasAppeal?: boolean;
     avatarRunner?: string;
     nicknameRunner?: string;
     avatarUser?: string;
@@ -386,7 +392,7 @@ declare namespace API {
   };
 
   type OrderMain = {
-    id?: number;
+    id: string;
     /** 学校id */
     schoolId?: number;
     /** 服务类型 0 帮取送 1 代买 2 万能服务 */
@@ -436,6 +442,7 @@ declare namespace API {
     refundPendingTime?: string;
     /** 退款时间 */
     refundTime?: string;
+    refundAmount?: number;
     /** 是否使用优惠券 0 否 1 是 */
     isCouponed?: number;
     /** 优惠券ID */
@@ -468,7 +475,7 @@ declare namespace API {
   };
 
   type OrderQuery = {
-    id?: number;
+    id?: string;
     orderUid?: number;
     takerUid?: number;
     /** 下单或接单 */
@@ -547,7 +554,7 @@ declare namespace API {
     /** 请求参数 */
     params?: Record<string, any>;
     /** 主建 */
-    ossConfigId: number;
+    ossConfigId?: number;
     /** 配置key */
     configKey: string;
     /** accessKey */
@@ -586,9 +593,9 @@ declare namespace API {
 
   type OssConfigVo = {
     /** 主建 */
-    ossConfigId?: number;
+    ossConfigId: number;
     /** 配置key */
-    configKey?: string;
+    configKey: string;
     /** accessKey */
     accessKey?: string;
     /** 秘钥 */
@@ -606,7 +613,7 @@ declare namespace API {
     /** 域 */
     region?: string;
     /** 是否默认（0=是,1=否） */
-    status?: number;
+    status: number;
     /** 扩展字段 */
     ext1?: string;
     /** 备注 */
@@ -642,7 +649,7 @@ declare namespace API {
 
   type pageChatParams = {
     /** 订单ID */
-    orderId: number;
+    orderId: string;
     /** 包含分页详细信息的分页查询对象 */
     pageQuery: PageQuery;
   };
@@ -674,9 +681,9 @@ declare namespace API {
   };
 
   type Perm = {
-    id?: number;
+    id: number;
     /** 权限名称 */
-    name?: string;
+    name: string;
     /** 父级id */
     parentId?: number;
     /** 排序字段 */
@@ -722,8 +729,8 @@ declare namespace API {
     amount: number;
   };
 
-  type RegionVO = {
-    id?: number;
+  type RegionVO = SchoolRegion & {
+    id: number;
     schoolId?: number;
     /** 0 区域 1 楼栋 */
     type?: number;
@@ -749,7 +756,7 @@ declare namespace API {
 
   type remove2Params = {
     /** OSS对象ID串 */
-    ossIds: number[];
+    ossIds: string[];
   };
 
   type remove3Params = {
@@ -930,13 +937,13 @@ declare namespace API {
   type School = {
     /** 请求参数 */
     params?: Record<string, any>;
-    id?: number;
+    id: number;
     /** 属于谁管理 */
-    belongUid?: number;
+    belongUid: number;
     /** 城市编码表 */
     adcode?: string;
     /** 学校名称 */
-    name?: string;
+    name: string;
     /** 学校logo */
     logo?: string;
     createTime?: string;
@@ -956,7 +963,7 @@ declare namespace API {
   type SchoolRegion = {
     /** 请求参数 */
     params?: Record<string, any>;
-    id?: number;
+    id: number;
     schoolId?: number;
     /** 0 区域 1 楼栋 */
     type?: number;
@@ -990,6 +997,8 @@ declare namespace API {
   };
 
   type StatisticsDaily = {
+    beginTime?: string;
+    endTime?: string;
     /** 主键 */
     id?: number;
     /** 总订单量 */
@@ -1204,7 +1213,7 @@ declare namespace API {
   type Tags = {
     /** 请求参数 */
     params?: Record<string, any>;
-    id?: number;
+    id: number;
     schoolId?: number;
     /** tag */
     name?: string;
@@ -1260,7 +1269,9 @@ declare namespace API {
     userType?: number;
     /** 用户名 */
     username: string;
-    password?: UserPc;
+    password?: string;
+    agentSchool?: string;
+    agentSchoolId?: number;
     /** 手机号 */
     phone?: string;
     /** 真实姓名 */

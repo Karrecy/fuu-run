@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 查询OSS对象存储列表 查询OSS对象存储列表 GET /amap/weather/${param0} */
 export async function weather(

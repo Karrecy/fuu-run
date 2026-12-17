@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 删除用户 删除用户 DELETE /system/userpc/${param0} */
 export async function remove1(

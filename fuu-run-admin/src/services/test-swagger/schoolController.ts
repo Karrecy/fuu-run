@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 根据校区ID获取校区 根据校区ID获取校区 GET /address/school/${param0} */
 export async function get1(

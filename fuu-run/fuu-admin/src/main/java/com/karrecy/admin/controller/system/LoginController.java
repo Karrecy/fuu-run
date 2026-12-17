@@ -1,6 +1,5 @@
 package com.karrecy.admin.controller.system;
 
-import cn.binarywang.wx.miniapp.bean.WxMaSubscribeMessage;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaIgnore;
 import cn.dev33.satoken.annotation.SaMode;
@@ -32,7 +31,6 @@ import com.karrecy.system.service.IStatisticsDailyService;
 import com.karrecy.system.service.IUserService;
 import com.karrecy.system.service.LoginService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.validation.annotation.Validated;
@@ -52,7 +50,6 @@ import java.util.Map;
  */
 @RestController
 @RequiredArgsConstructor
-@Slf4j
 @Validated
 public class LoginController extends BaseController {
 
@@ -72,7 +69,6 @@ public class LoginController extends BaseController {
     @PostMapping("/login")
     @SaIgnore
     public R<Map<String, Object>> login(@Validated @RequestBody LoginBody loginBody) {
-        log.info(loginBody.toString());
         String token = loginService.pcLogin(loginBody);
         Map<String, Object> map = new HashMap<>();
         map.put("token", token);
@@ -87,13 +83,11 @@ public class LoginController extends BaseController {
     @PostMapping("/emailLogin")
     @SaIgnore
     public R<Map<String, Object>> emaillogin(@Validated @RequestBody EmailBody emailBody) {
-        log.info(emailBody.toString());
         String token = loginService.emailLogin(emailBody);
         Map<String, Object> map = new HashMap<>();
         map.put("token", token);
         return R.ok(map);
     }
-
 
     /**
      * 登录方法
@@ -103,7 +97,6 @@ public class LoginController extends BaseController {
     @PostMapping("/xcxLogin")
     @SaIgnore
     public R xcxLogin(@NotBlank(message = "{xcx.code.not.blank}") String xcxCode) {
-        log.info(xcxCode);
         String token = loginService.xcxLogin(xcxCode);
         Map<String, Object> map = new HashMap<>();
         map.put("token", token);
@@ -118,7 +111,6 @@ public class LoginController extends BaseController {
     @SaIgnore
     public R xcxCheckLogin() {
         boolean login = StpUtil.isLogin();
-        System.out.println(StpUtil.getLoginId());
         if (login) {
             long tokenTimeout = StpUtil.getTokenTimeout();
             if (tokenTimeout > 3600) {
@@ -156,7 +148,13 @@ public class LoginController extends BaseController {
         Map<String, Object> ajax = new HashMap<>();
         ajax.put("user", user);
         ajax.put("permissions", loginUser.getMenuPermission());
-        ajax.put("config",fuuConfig);
+        ajax.put("config", fuuConfig);
+        if (DeviceType.WX.getCode().equals(user.getDeviceType())) {
+            Map<String, String> templates = new HashMap<>();
+            templates.put("order", wxHelper.getOrderTemplate());
+            templates.put("chat", wxHelper.getChatTemplate());
+            ajax.put("templates", templates);
+        }
 
         //记录访问
         LocalDate now = LocalDate.now();
@@ -166,7 +164,7 @@ public class LoginController extends BaseController {
     }
 
     @GetMapping("/statistic")
-    @SaCheckPermission(value = {"getInfo","*:*:*"},mode = SaMode.OR)
+    @SaCheckPermission(value = {"dashboard:analysis:view", "*:*:*"}, mode = SaMode.OR)
     public TableDataInfo<StatisticsDaily> statistic(StatisticsDaily statisticsDaily, PageQuery pageQuery) {
         Page<StatisticsDaily> page = statisticsDailyService.page(
                 pageQuery.build(),
@@ -177,7 +175,6 @@ public class LoginController extends BaseController {
         );
         return TableDataInfo.build(page);
     }
-
 
     @GetMapping("/agreement")
     @SaIgnore

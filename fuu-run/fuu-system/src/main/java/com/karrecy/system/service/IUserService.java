@@ -1,12 +1,9 @@
 package com.karrecy.system.service;
 
 import com.karrecy.common.core.domain.R;
-import com.karrecy.common.core.domain.entity.StatisticsDaily;
 import com.karrecy.common.core.domain.entity.User;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.karrecy.common.enums.DeviceType;
-
-import java.time.LocalDate;
 
 /**
  * <p>
@@ -34,7 +31,6 @@ public interface IUserService extends IService<User> {
      */
     User selectUserByUid(Long uid);
 
-
     /**
      * 绑定手机号
      * @param phoneCode
@@ -48,11 +44,4 @@ public interface IUserService extends IService<User> {
      */
     boolean canReqPhone(String key);
 
-    /**
-     * 统计用户数据
-     * @param statistics
-     * @param lastDay
-     * @param today
-     */
-    void calculateUserStatistics(StatisticsDaily statistics, LocalDate lastDay, LocalDate today);
 }

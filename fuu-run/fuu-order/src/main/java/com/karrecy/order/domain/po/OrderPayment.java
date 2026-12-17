@@ -26,7 +26,7 @@ public class OrderPayment implements Serializable {
     /**
      * 订单ID
      */
-    @TableId(value = "order_id", type = IdType.AUTO)
+    @TableId(value = "order_id", type = IdType.INPUT)
     private Long orderId;
 
     /**
@@ -40,6 +40,18 @@ public class OrderPayment implements Serializable {
      */
     @TableField("actual_payment")
     private BigDecimal actualPayment;
+
+    // 以分为单位算好订单收益，校区后续改价不影响已下单用户。
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Long agentId;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private BigDecimal platformShare;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private BigDecimal agentShare;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private BigDecimal runnerShare;
+
+    private BigDecimal refundAmount;
 
     /**
      * 支付状态 0未支付 1已支付 2退款中 3已退款
@@ -82,6 +94,5 @@ public class OrderPayment implements Serializable {
      */
     @TableField("discount_amount")
     private BigDecimal discountAmount;
-
 
 }

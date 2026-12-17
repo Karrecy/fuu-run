@@ -98,7 +98,7 @@
             @focus="focus" @blur="blur"
            auto-height></textarea>
         </view>
-				<button :disabled="skeletonLoading" @click="handleSend" class="send-btn">发送</button>
+				<button :disabled="skeletonLoading || sending" @click="handleSend" class="send-btn">发送</button>
 			</view>
 		</view>
 	</view>
@@ -111,12 +111,16 @@
 	dayjs.extend(relativeTime);
 	// 设置为中文
 	dayjs.locale('zh-cn');
-	import ws from '@/request/websocket.js'
+	import { openOrderChat } from '@/request/websocket.js'
 	import { getInitChat,getPageOrderChat } from '@/request/apis/order.js'
 	export default{
 		data() {
 			return {
 				skeletonLoading:true,
+                sending: false,
+                loadingHistory: false,
+                revision: 0,
+                active: false,
 				userInfo:{},
 				//键盘高度
 				keyboardHeight:0,
@@ -163,102 +167,113 @@
 				return this.bottomHeight+this.keyboardHeight
 			}
 		},
-		onLoad(options){
-			console.log("chat onLoad");
-			this.skeletonLoading = true
-			const checkOperationStatus = setInterval(() => {
-			  if (this.$store.state.appLaunch) {
-				  this.initData(options.orderId)
-				  this.pageQuery()
-				  ws.init()
-				  uni.onKeyboardHeightChange(res => {
-				  	//这里正常来讲代码直接写
-				  	//this.keyboardHeight=this.rpxTopx(res.height)就行了
-				  	//但是之前界面ui设计聊天框的高度有点高,为了不让键盘和聊天输入框之间距离差太大所以我改动了一下。
-				  	this.keyboardHeight = this.rpxTopx(res.height)
-				  	if(this.keyboardHeight<0)this.keyboardHeight = 0;
-				  })
-				  this.scrollToBottom()
-				clearInterval(checkOperationStatus);
-				console.log('首页的js文件中的代码执行');
-			  }
-			}, 100); // 每100毫秒检查一次状态变化
-		},
-		onReady() {
-			// 监听 WebSocket 消息
-			uni.$on('ws-message', (message) => {
-			  console.log('收到 WebSocket 消息:', message);
-			  // 将接收到的消息添加到 messages 中
-			  this.rows.push(message);
-			  this.scrollToBottom()
-			});
-		},
-		onHide() {
-			ws.completeClose()
-		},
-		onUnload(){
-			// uni.offKeyboardHeightChange()
-			ws.completeClose()
-		},
-		methods: {
-			handleScroll(e) {
-				// console.log(e);
-				// console.log(this.scrollTop);
-				
-				if (e.target.scrollTop === 0 && this.hasMore) {
-					this.pageQuery(); // 滚动到顶部加载新数据
-				}
-			},
-			goBack() {
-				uni.navigateBack()
-			},
-			// 发送消息
-			handleSend() {
-				//如果消息不为空
-				if(!/^\s*$/.test(this.chatText.message)){
-					this.msgData.message = this.chatText
-					this.msgData.createTime =  dayjs().format("YYYY-MM-DD HH:mm:ss");
-					ws.send(JSON.stringify(this.msgData))
-					this.rows.push(JSON.parse(JSON.stringify(this.msgData)));
-					this.chatText = '';
-					this.scrollToBottom()
-				}else {
-					this.$modal.showToast('不能发送空白消息')
-				}
-			},
-			initData(orderId) {
-				this.msgData.orderId = orderId
-				this.userInfo = this.$store.state.userInfo
-				this.msgData.senderType = this.userInfo.userType
-				this.msgData.senderId = this.userInfo.uid
-				
-				getInitChat(orderId).then(res => {
-					console.log(res);
-					this.chatInitData = res.data
-					this.msgData.recipientIds.push(res.data.adminId)
-					this.msgData.recipientIds.push(res.data.agentId)
-					if(this.userInfo.uid == res.data.userId) {
-						this.msgData.recipientIds.push(res.data.runnerId)
-					}
-					if(this.userInfo.uid == res.data.runnerId) {
-						this.msgData.recipientIds.push(res.data.userId)
-					}
-					
-				})
-			},
-			pageQuery() {
-				getPageOrderChat(this.msgData.orderId,this.queryParams).then(res => {
-					console.log(res);
-					this.total = res.total
-					let data = res.rows
-					data.reverse()
-					this.rows.unshift(...data)
-					this.queryParams.pageNum += 1;
-					this.hasMore = data.length > 0
-					this.skeletonLoading = false
-				})
-			},
-			focus(){
+		onLoad(options) {
+            this.msgData.orderId = options.orderId
+            this.stopReady = this.$store.watch(state => state.appLaunch, ready => {
+                if (ready && this.active) this.openConversation()
+            })
+        },
+        onShow() {
+            this.active = true
+            if (this.$store.state.appLaunch) this.openConversation()
+        },
+        onHide() { this.closeConversation() },
+        onUnload() {
+            this.closeConversation()
+            this.stopReady?.()
+        },
+        methods: {
+            async openConversation() {
+                const version = ++this.revision
+                this.skeletonLoading = true
+                this.userInfo = this.$store.state.userInfo
+                this.msgData.senderType = this.userInfo.userType
+                this.msgData.senderId = this.userInfo.uid
+                try {
+                    const { data } = await getInitChat(this.msgData.orderId)
+                    if (version !== this.revision) return
+                    this.chatInitData = data
+                    const peer = this.userInfo.uid == data.userId ? data.runnerId : data.userId
+                    this.msgData.recipientIds = [...new Set([data.adminId, data.agentId, peer].filter(Boolean))]
+                    if (!this.keyboardHandler) {
+                        this.keyboardHandler = res => { this.keyboardHeight = Math.max(0, this.rpxTopx(res.height)) }
+                        uni.onKeyboardHeightChange(this.keyboardHandler)
+                    }
+                    this.connection?.close()
+                    let firstOpen = true
+                    this.connection = openOrderChat(message => {
+                        if (String(message.orderId) !== String(this.msgData.orderId)) return
+                        this.rows.push(message)
+                        this.scrollToBottom()
+                    }, () => {
+                        if (!firstOpen) this.pageQuery(true)
+                        firstOpen = false
+                    })
+                    this.pageQuery(true)
+                } catch (err) {
+                    if (version === this.revision) {
+                        this.skeletonLoading = false
+                        uni.showToast({ title: '暂时无法加载会话，请稍后重试', icon: 'none' })
+                    }
+                }
+            },
+            closeConversation() {
+                this.active = false
+                this.revision++
+                this.connection?.close()
+                this.connection = null
+                this.loadingHistory = false
+                if (this.keyboardHandler) uni.offKeyboardHeightChange(this.keyboardHandler)
+                this.keyboardHandler = null
+            },
+            handleScroll(e) {
+                if ((e.detail?.scrollTop ?? e.target.scrollTop) === 0 && this.hasMore) this.pageQuery()
+            },
+            goBack() { uni.navigateBack() },
+            async handleSend() {
+                if (this.sending) return
+                const text = this.chatText.trim()
+                if (!text || !this.connection) {
+                    uni.showToast({title: text ? '连接尚未就绪' : '不能发送空白消息', icon: 'none'})
+                    return
+                }
+                const message = { ...this.msgData, message: text, createTime: dayjs().format('YYYY-MM-DD HH:mm:ss') }
+                this.sending = true
+                try {
+                    await this.connection.send(JSON.stringify(message))
+                    this.rows.push(message)
+                    this.chatText = ''
+                    this.scrollToBottom()
+                } catch (err) {
+                    uni.showToast({title: err.message, icon: 'none'})
+                } finally { this.sending = false }
+            },
+            async pageQuery(reset = false) {
+                if (this.loadingHistory) return
+                const version = this.revision
+                const count = this.rows.length
+                const pageNum = reset ? 1 : this.queryParams.pageNum
+                this.loadingHistory = true
+                try {
+                    const res = await getPageOrderChat(this.msgData.orderId, { ...this.queryParams, pageNum })
+                    if (version !== this.revision) return
+                    const data = (res.rows || []).reverse()
+                    if (reset) this.rows = data.concat(this.rows.slice(count))
+                    else this.rows.unshift(...data)
+                    this.total = res.total
+                    this.queryParams.pageNum = pageNum + 1
+                    this.hasMore = data.length > 0 && this.rows.length < Number(res.total)
+                    if (reset) this.scrollToBottom()
+                } catch (_) {
+                    if (version === this.revision) uni.showToast({title:'聊天记录加载失败', icon:'none'})
+                } finally {
+                    if (version === this.revision) {
+                        this.loadingHistory = false
+                        this.skeletonLoading = false
+                    }
+                }
+            },
+            focus(){
 				this.scrollToBottom()
 			},
 			blur(){

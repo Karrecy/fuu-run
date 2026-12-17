@@ -122,6 +122,10 @@ public class OrderMain implements Serializable {
     @TableField("create_time")
     private LocalDateTime createTime;
 
+    /** 未支付、待接单、待确认各阶段的截止时间。 */
+    @TableField(value = "deadline_at", updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
+    private LocalDateTime deadlineAt;
+
     /**
      * 用户id
      */
@@ -133,6 +137,5 @@ public class OrderMain implements Serializable {
      */
     @TableField("runner_id")
     private Long runnerId;
-
 
 }

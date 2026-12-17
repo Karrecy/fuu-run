@@ -28,15 +28,7 @@ const RegionList: React.FC = () => {
 
   // 获取当前用户信息
   const { initialState } = useModel('@@initialState');
-  const currentUser = initialState?.currentUser as API.CurrentUser & {
-    user: {
-      userType: number;
-      userPc: {
-        agentSchool: API.School;
-        agentSchoolId: number;
-      };
-    };
-  };
+  const currentUser = initialState?.currentUser;
   const isSchoolAgent = currentUser?.user?.userType === 1;
   const agentSchool = currentUser?.user?.userPc?.agentSchool;
   const agentSchoolId = currentUser?.user?.userPc?.agentSchoolId;
@@ -539,7 +531,7 @@ const RegionList: React.FC = () => {
               </Descriptions.Item>
             </>
           )}
-          {detailData?.type === 0 && (detailData as API.RegionVO).childrens?.length > 0 && (
+          {detailData?.type === 0 && !!(detailData as API.RegionVO).childrens?.length && (
             <Descriptions.Item label="楼栋数量" span={2}>
               {(detailData as API.RegionVO).childrens?.length || 0}
             </Descriptions.Item>
@@ -560,7 +552,7 @@ const RegionList: React.FC = () => {
             {detailData?.updateId || '-'}
           </Descriptions.Item>
         </Descriptions>
-        {detailData?.type === 0 && (detailData as API.RegionVO).childrens?.length > 0 && (
+        {detailData?.type === 0 && !!(detailData as API.RegionVO).childrens?.length && (
           <>
             <Divider>楼栋列表</Divider>
             <ProTable<API.SchoolRegion>

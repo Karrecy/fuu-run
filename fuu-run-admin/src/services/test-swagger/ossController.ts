@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 删除OSS对象存储 删除OSS对象存储 DELETE /system/oss/${param0} */
 export async function remove2(

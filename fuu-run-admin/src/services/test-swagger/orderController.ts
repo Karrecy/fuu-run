@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 跑腿员接单 跑腿员接单 GET /order/order/accept/${param0} */
 export async function accept(

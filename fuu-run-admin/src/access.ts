@@ -11,7 +11,7 @@ export default function access(initialState: { currentUser?: API.CurrentUser } |
         return true;
       }
       // 其他用户需要检查具体权限
-      return currentUser?.permissions?.includes(perm);
+      return currentUser?.permissions?.includes(perm) ?? false;
     },
 
     // 路由权限过滤
@@ -23,7 +23,7 @@ export default function access(initialState: { currentUser?: API.CurrentUser } |
       
       // 如果路由需要权限
       if (route.perms) {
-        return currentUser?.permissions?.includes(route.perms);
+        return currentUser?.permissions?.includes(route.perms) ?? false;
       }
       
       // 如果路由没有配置权限要求，则默认可以访问

@@ -174,7 +174,7 @@ const UserPcList: React.FC = () => {
                       Modal.confirm({
                         title: '确认重置密码',
                         content: '确定要重置该用户的密码吗？',
-                        onOk: () => handleResetPwd(record.userPc?.uid),
+                        onOk: () => handleResetPwd(record.uid!),
                       });
                     }}>
                       重置密码
@@ -329,7 +329,7 @@ const UserPcList: React.FC = () => {
         ]}
         request={async (params, sorter, filter) => {
           try {
-            const queryParams: API.listPcParams = {
+            const queryParams = {
               userPcQuery: {
                 uid: params.uid ? Number(params.uid) : undefined,
                 username: params.username,
@@ -340,7 +340,7 @@ const UserPcList: React.FC = () => {
                 userType: params.userType ? Number(params.userType) : undefined,
                 loginRegion: params.loginRegion,
                 createId: params.createId,
-              },
+              } as API.UserPcQuery & API.DateFilters,
               pageQuery: {
                 pageSize: params.pageSize,
                 pageNum: params.current,
@@ -421,11 +421,10 @@ const UserPcList: React.FC = () => {
           label="用户名"
           rules={[{ required: true, message: '请输入用户名' }, { min: 6, max: 20, message: '账户长度必须在6到20个字符之间' }]}
         />
-        <ProFormText
+        <ProFormText.Password
           name="password"
           label="密码"
           rules={[{ required: true, message: '密码不能为空' }, { min: 6, max: 20, message: '密码长度必须在6到20个字符之间' }]}
-          type="password"
         />
         <ProFormText
           name="phone"
@@ -448,8 +447,8 @@ const UserPcList: React.FC = () => {
             customRequest: async ({ file, onSuccess, onError }) => {
               try {
                 const res = await upload(
-                  {}, // params
-                  { type: 5, name: '' }, // body, type为学生证
+                  { type: 5, name: (file as File).name },
+                  {},
                   file as File
                 );
                 if (res.code === 200 && res.data) {
@@ -458,7 +457,7 @@ const UserPcList: React.FC = () => {
                   onError?.(new Error(res.msg || '上传失败'));
                 }
               } catch (error) {
-                onError?.(error);
+                onError?.(error instanceof Error ? error : new Error('上传失败'));
               }
             },
           }}
@@ -481,8 +480,8 @@ const UserPcList: React.FC = () => {
             customRequest: async ({ file, onSuccess, onError }) => {
               try {
                 const res = await upload(
-                  {}, // params
-                  { type: 8, name: '' }, // body, type为身份证
+                  { type: 8, name: (file as File).name },
+                  {},
                   file as File
                 );
                 if (res.code === 200 && res.data) {
@@ -491,7 +490,7 @@ const UserPcList: React.FC = () => {
                   onError?.(new Error(res.msg || '上传失败'));
                 }
               } catch (error) {
-                onError?.(error);
+                onError?.(error instanceof Error ? error : new Error('上传失败'));
               }
             },
           }}
@@ -532,8 +531,8 @@ const UserPcList: React.FC = () => {
             customRequest: async ({ file, onSuccess, onError }) => {
               try {
                 const res = await upload(
-                  {}, // params
-                  { type: 4, name: '' }, // body, type为用户头像
+                  { type: 4, name: (file as File).name },
+                  {},
                   file as File
                 );
                 if (res.code === 200 && res.data) {
@@ -542,7 +541,7 @@ const UserPcList: React.FC = () => {
                   onError?.(new Error(res.msg || '上传失败'));
                 }
               } catch (error) {
-                onError?.(error);
+                onError?.(error instanceof Error ? error : new Error('上传失败'));
               }
             },
           }}
@@ -587,13 +586,6 @@ const UserPcList: React.FC = () => {
             handleUpdateModalVisible(false);
             setCurrentRow(undefined);
           }
-        }}
-        request={async () => {
-          return {
-            ...currentRow?.userPc,
-            id: currentRow?.userPc?.id,
-            userType: currentRow?.userType,
-          };
         }}
       >
         <ProFormText

@@ -50,7 +50,8 @@ const Monitor: React.FC = () => {
       render: (usage: number) => (
         <Progress 
           percent={Number(usage.toFixed(2))}
-          status={usage > 90 ? 'exception' : usage > 70 ? 'warning' : 'normal'}
+          status={usage > 90 ? 'exception' : 'normal'}
+          strokeColor={usage > 70 && usage <= 90 ? '#faad14' : undefined}
         />
       ),
     },
@@ -82,7 +83,7 @@ const Monitor: React.FC = () => {
                   <Progress
                     type="dashboard"
                     percent={Number((serverInfo?.cpu?.used || 0).toFixed(2))}
-                    status={serverInfo?.cpu?.used > 90 ? 'exception' : 'normal'}
+                    status={(serverInfo?.cpu?.used ?? 0) > 90 ? 'exception' : 'normal'}
                   />
                   <div className={styles.progressLabel}>CPU使用率</div>
                 </Col>
@@ -109,7 +110,7 @@ const Monitor: React.FC = () => {
                   <Progress
                     type="dashboard"
                     percent={Number((serverInfo?.mem?.usage || 0).toFixed(2))}
-                    status={serverInfo?.mem?.usage > 90 ? 'exception' : 'normal'}
+                    status={(serverInfo?.mem?.usage ?? 0) > 90 ? 'exception' : 'normal'}
                   />
                   <div className={styles.progressLabel}>内存使用率</div>
                 </Col>
@@ -140,7 +141,7 @@ const Monitor: React.FC = () => {
               </Descriptions>
               <Progress
                 percent={Number((serverInfo?.jvm?.usage || 0).toFixed(2))}
-                status={serverInfo?.jvm?.usage > 90 ? 'exception' : 'normal'}
+                status={(serverInfo?.jvm?.usage ?? 0) > 90 ? 'exception' : 'normal'}
                 strokeWidth={10}
                 className={styles.jvmProgress}
               />

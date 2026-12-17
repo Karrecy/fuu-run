@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 删除校区区域 删除校区区域 DELETE /address/region/${param0} */
 export async function remove5(

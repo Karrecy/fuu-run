@@ -1,6 +1,6 @@
 // @ts-ignore
 /* eslint-disable */
-import { request } from 'umi';
+import { request } from '@umijs/max';
 
 /** 当前用户资金明细查询 当前用户资金明细查询 GET /payment/capital/list */
 export async function listCurr(

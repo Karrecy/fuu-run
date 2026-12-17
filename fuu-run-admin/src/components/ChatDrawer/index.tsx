@@ -6,25 +6,6 @@ import { initchat, pageChat as listChat } from '@/services/test-swagger/orderCha
 import { useModel } from '@umijs/max';
 import wsClient from '@/utils/websocket';
 
-// 添加聊天初始化数据的类型定义
-interface ChatInitData {
-  agentAvatar: string;
-  agentId: number;
-  runnerAvatar: string;
-  userAvatar: string;
-  agentName: string;
-  userName: string;
-  userId: number;
-  adminName: string;
-  adminAvatar: string;
-  runnerName: string;
-  schoolId: number;
-  adminId: number;
-  runnerId: number;
-  schoolName: string;
-  schoolLogo: string;
-}
-
 // 添加消息数据类型
 interface MessageData {
   orderId: string;
@@ -44,7 +25,7 @@ const ChatDrawer: React.FC<{
 }> = ({ visible, onClose, orderId }) => {
   const [messages, setMessages] = useState<API.OrderChat[]>([]);
   const [inputValue, setInputValue] = useState('');
-  const [chatData, setChatData] = useState<ChatInitData>();
+  const [chatData, setChatData] = useState<API.ChatInitData>();
   const [msgData, setMsgData] = useState<MessageData>({
     orderId: '',
     isBroadcast: 1,
@@ -263,7 +244,7 @@ const ChatDrawer: React.FC<{
     // 检查是否有@符号
     if (!newValue.includes('@')) {
       // 如果没有@，恢复到初始状态
-      const recipients = [];
+      const recipients: number[] = [];
       if (chatData) {
         if (chatData.agentId !== currentUser?.user?.uid) recipients.push(chatData.agentId);
         if (chatData.runnerId && chatData.runnerId !== currentUser?.user?.uid) recipients.push(chatData.runnerId);

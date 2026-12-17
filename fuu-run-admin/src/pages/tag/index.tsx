@@ -358,7 +358,7 @@ const TagList: React.FC = () => {
                 schoolId: selectedSchool,
                 serviceType,
                 remark: params.remark,
-              },
+              } as Partial<API.Tags> & API.DateFilters,
             };
 
             // 添加创建时间范围参数

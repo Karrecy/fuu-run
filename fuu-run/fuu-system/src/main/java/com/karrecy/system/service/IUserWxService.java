@@ -18,7 +18,7 @@ public interface IUserWxService extends IService<UserWx> {
      * 创建新用户
      * @return
      */
-    UserWx createNewUser();
+    UserWx createNewUser(Long uid);
 
     UserWx getByUid(Long uid);
 

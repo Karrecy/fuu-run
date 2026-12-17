@@ -70,7 +70,7 @@ const MyWallet: React.FC = () => {
   };
 
   const getStatusTag = (status?: number) => {
-    const statusMap = {
+    const statusMap: Record<number, React.ReactNode> = {
       0: <Tag color="red">已驳回</Tag>,
       1: <Tag color="green">已通过</Tag>,
       2: <Tag color="blue">审核中</Tag>,

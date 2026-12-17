@@ -1,165 +1,67 @@
-import {
-	tansParams
-} from '@/utils/utils.js';
-import {checkLogin,xcxLogin,getInfo,login} from "@/request/apis/login.js";
-	import {getSchool} from "@/request/apis/school.js";
+import { tansParams } from '@/utils/utils.js'
+import { apiBase, socketUrl } from '@/config/endpoints.js'
 
-// 全局请求封装 http://localhost:8081
-const domain = 'localhost' //使用localhost或局域网ip
-// const domain = '你的域名'
-const base_url = 'http://' + domain + ':8081'
-// const base_url = 'https://' + domain + '/dev' // 部署环境
-export const upload_url = base_url + '/system/oss/upload'
-export const ws_url = 'ws://'+ domain +':4400'
-// export const ws_url = 'wss://'+ domain +'/ws' // 部署环境
+export const upload_url = apiBase + '/system/oss/upload'
+export const ws_url = socketUrl
 
-function uploadFile1(filePath, formData) {
-	return new Promise((resolve, reject) => {
-		let header = {
-			'Content-Type': 'multipart/form-data'
-		}
-		let token = uni.getStorageSync('token')
-		if (token) {
-			header['Authorization'] = 'Bearer ' + token
-		}
-		uni.uploadFile({
-			url: base_url + '/system/oss/upload',
-			filePath: filePath,
-			name: 'file',
-			header: header, // 设置请求的 header
-
-			formData: formData, // HTTP 请求中其他额外的 form data
-			success: function(res) {
-				if (res.statusCode == 200) {
-					var json = res.data ? JSON.parse(res.data) : {};
-					if (json.code == 200) {
-						uni.hideLoading();
-						resolve(json);
-					} else {
-						uni.showToast({
-							title: res.data.msg,
-							icon: 'none',
-							duration: 1000
-						})
-						reject(json);
-					}
-
-				} else if (res.statusCode == 401) {
-					login.call(this)
-					reject(res);
-				} else {
-					uni.showToast({
-						title: res.data.msg,
-						icon: 'none',
-						duration: 1000
-					})
-					reject(res.data);
-				}
-			},
-			fail: function(err) {
-				if (err.errMsg != null && err.errMsg.indexOf("request:fail") >= 0) {
-					uni.showToast({
-						title: err.msg,
-						icon: 'none',
-						duration: 1000
-					})
-					reject(null)
-				} else {
-					uni.showToast({
-						title: err.msg,
-						icon: 'none',
-						duration: 1000
-					})
-					reject(err)
-				}
-			}
-		})
-	});
+let recover
+let recovery
+export function onSessionExpired(handler) {
+  recover = handler
 }
 
-// 需要修改token，和根据实际修改请求头
-function request1(params) {
-	let url = params.url;
-	let method = params.method || "get";
-	let data = params.data || {};
-	let param = params.params
-	if (method === "get" && param) {
-		url = url + "?" + tansParams(param)
-	}
+// 登录过期只恢复会话，原请求明确结束，避免自动重发下单、支付等写操作。
+function expired(path) {
+  if (!recover || ['/xcxLogin', '/xcxCheckLogin', '/getInfo'].includes(path) || recovery) return
+  uni.removeStorageSync('token')
+  recovery = Promise.resolve().then(recover).catch(() => {
+    uni.showToast({ title: '登录已失效，请重新登录', icon: 'none' })
+  }).finally(() => { recovery = null })
+}
 
-	let header = {
-		'Content-Type': 'application/json',
-		...params.header,
-	};
+function headers(extra) {
+  const token = uni.getStorageSync('token')
+  return { ...extra, ...(token ? { Authorization: 'Bearer ' + token } : {}) }
+}
 
-	// 获取本地token
-	if (uni.getStorageSync("token")) {
-		header['Authorization'] = 'Bearer ' + uni.getStorageSync("token");
-	}
+function unwrap(response, path) {
+  const data = typeof response.data === 'string' ? JSON.parse(response.data || '{}') : response.data
+  if (response.statusCode === 401 || data?.code === 401) {
+    expired(path)
+    throw new Error('登录已过期，请稍后重试')
+  }
+  if (data?.code === 200 && response.statusCode >= 200 && response.statusCode < 300) return data
+  throw new Error(data?.msg || data?.message || '请求失败，请重试')
+}
 
-	return new Promise((resolve, reject) => {
-		if(params.showLoading == true) {
-			uni.showLoading({
-				title: "加载中..."
-			})
-		}
-		uni.request({
-			url: base_url + url,
-			method: method,
-			header: header,
-			data: data,
-			success(response) {
-				console.log(response);
-				const res = response.data
-				// 根据返回的状态码做出对应的操作
-				if (res.code == 200) {
-					console.log(222);
-					resolve(res);
-				} else {
-					switch (res.code) {
-						case 401:
-								console.log(666);
-							login.call(this)
-							// uni.reLaunch({
-							// 	url:'/pages/tabBar/index/index'
-							// })
-							break;
-						case 404:
-							uni.showToast({
-								title: '请求地址不存在...',
-								duration: 2000,
-							})
-							break;
-						case 500:
-							console.log(111)
-							reject(res.msg);
-							break
-						default:
-							// uni.showToast({
-							// 	title: res.msg,
-							// 	duration: 2000,
-							// 	icon: "none"
-							// })
-							break;
-					}
-				}
-			},
-			fail(err) {
-				console.log(err)
-				reject(err);
-			},
-			complete() {
-		
-			}
-		});
-	});
-};
+export function uploadFile(filePath, formData) {
+  return new Promise((resolve, reject) => {
+    uni.uploadFile({
+      url: upload_url, filePath, name: 'file', formData, header: headers({}),
+      success(res) {
+        try { resolve(unwrap(res, '/system/oss/upload')) }
+        catch (err) { reject(err.message || '上传失败，请重试') }
+      },
+      fail() { reject('网络异常，上传失败') },
+      complete() { uni.hideLoading() }
+    })
+  })
+}
 
-
-export const request = request1
-
-export const uploadFile = uploadFile1
-// module.exports = {
-// 	request:request,
-// 	uploadFile:uploadFile
-// }
+export function request(params) {
+  const method = params.method || 'get'
+  const query = method.toLowerCase() === 'get' && params.params ? '?' + tansParams(params.params) : ''
+  return new Promise((resolve, reject) => {
+    if (params.showLoading) uni.showLoading({ title: '加载中...' })
+    uni.request({
+      url: apiBase + params.url + query, method, data: params.data || {},
+      header: headers({ 'Content-Type': 'application/json', ...params.header }),
+      success(res) {
+        try { resolve(unwrap(res, params.url)) }
+        catch (err) { reject(err.message || '响应格式错误') }
+      },
+      fail() { reject('网络连接失败，请重试') },
+      complete() { if (params.showLoading) uni.hideLoading() }
+    })
+  })
+}

@@ -10,7 +10,7 @@ import {
   upload,
   download,
 } from '@/services/test-swagger/ossController';
-import type { OssVO } from '@/services/test-swagger/typings';
+type OssVO = API.OssVo;
 
 type OssFormProps = {
   onFinish: (values: any) => Promise<boolean>;
@@ -93,7 +93,7 @@ const OssManage: React.FC = () => {
   const handleDelete = async (ossIds: string) => {
     const hide = message.loading('正在删除...');
     try {
-      const response = await remove2({ ossIds });
+      const response = await remove2({ ossIds: [ossIds] });
       hide();
       
       if (response.code === 200) {
@@ -314,9 +314,8 @@ const OssManage: React.FC = () => {
         request={async (params) => {
           try {
             const response = await list1({
-              ...params,
-              pageNum: params.current,
-              pageSize: params.pageSize,
+              bo: { ...params, fileName: params.fileName },
+              pageQuery: { pageNum: params.current, pageSize: params.pageSize },
             });
             
             if (response.code === 200) {
@@ -357,6 +356,7 @@ const OssManage: React.FC = () => {
           if (success) {
             setCreateModalVisible(false);
           }
+          return success;
         }}
       />
 
@@ -377,7 +377,7 @@ const OssManage: React.FC = () => {
               {getFileIcon(currentRow.fileSuffix)}
               <span style={{ marginLeft: 8 }}>{currentRow.fileSuffix}</span>
             </p>
-            <p><strong>文件大小：</strong> {currentRow.size}</p>
+            <p><strong>文件大小：</strong> {currentRow.fileSize == null ? '—' : currentRow.fileSize + ' B'}</p>
             <p style={{ wordBreak: 'break-all' }}>
               <strong>URL：</strong> 
               <a 

@@ -4,14 +4,14 @@ import type { ActionType, ProColumns } from '@ant-design/pro-table';
 import type { ProListMetas } from '@ant-design/pro-list';
 import ProList from '@ant-design/pro-list';
 import { Button, Modal, Tag, Space, message, Segmented, Input, Select, DatePicker, Progress } from 'antd';
-import { list4 as listOrders, detail, complete, add3 as cancelOrder } from '@/services/test-swagger/orderController';
+import { list4 as listOrders } from '@/services/test-swagger/orderController';
 import { list5 } from '@/services/test-swagger/schoolController';
 import { SearchOutlined, EllipsisOutlined } from '@ant-design/icons';
 import type { RangePickerProps } from 'antd/es/date-picker';
 import dayjs from 'dayjs';
 import ProTable from '@ant-design/pro-table';
-import { history } from 'umi';
-import { useModel } from 'umi';
+import { history } from '@umijs/max';
+import { useModel } from '@umijs/max';
 
 const { RangePicker } = DatePicker;
 
@@ -53,40 +53,6 @@ const OrderList: React.FC = () => {
   // 查看详情
   const handleViewDetail = (orderId: string) => {
     history.push(`/order/detail/${orderId}`);
-  };
-
-  // 完成订单
-  const handleComplete = async (orderId: number) => {
-    Modal.confirm({
-      title: '确认完成',
-      content: '确定要完成这个订单吗？',
-      onOk: async () => {
-        try {
-          await complete({ orderId });
-          message.success('订单已完成');
-          actionRef.current?.reload();
-        } catch (error) {
-          message.error('操作失败，请重试');
-        }
-      },
-    });
-  };
-
-  // 取消订单
-  const handleCancel = async (orderId: number) => {
-    Modal.confirm({
-      title: '确认取消',
-      content: '确定要取消这个订单吗？',
-      onOk: async () => {
-        try {
-          await cancelOrder({ orderId });
-          message.success('订单已取消');
-          actionRef.current?.reload();
-        } catch (error) {
-          message.error('操作失败，请重试');
-        }
-      },
-    });
   };
 
   // 每当查询条件改变时触发查询
